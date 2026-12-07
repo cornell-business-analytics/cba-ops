@@ -33,6 +33,7 @@ const majors = [
 
 const placements = [
   { name: "Goldman Sachs", logo: "/logos/goldman-sachs.png" },
+  { name: "Jane Street", logo: "/logos/jane-street.png" },
   { name: "McKinsey & Company", logo: "/logos/mckinsey.png" },
   { name: "BCG", logo: "/logos/bcg.png" },
   { name: "Bain & Company", logo: "/logos/bain.jpg" },
@@ -157,11 +158,12 @@ export default async function AboutPage() {
             <p className="text-lg font-semibold text-cba-dark">
               Who go on to work at
             </p>
-            <div className="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+            {/* Flex-wrap (not grid) so an incomplete last row is centered at every breakpoint */}
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
               {placements.map(({ name, logo }) => (
                 <div
                   key={name}
-                  className="flex items-center justify-center rounded-lg bg-white px-3 py-5 shadow-sm"
+                  className="flex w-[calc((100%-1.5rem)/3)] items-center justify-center rounded-lg bg-white px-3 py-5 shadow-sm sm:w-[calc((100%-2.25rem)/4)] md:w-[calc((100%-3rem)/5)] lg:w-[calc((100%-3.75rem)/6)]"
                 >
                   <Image
                     src={logo}
