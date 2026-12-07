@@ -34,6 +34,7 @@ const majors = [
 const placements = [
   { name: "Goldman Sachs", logo: "/logos/goldman-sachs.png" },
   { name: "Jane Street", logo: "/logos/jane-street.png" },
+  { name: "Stripe", logo: "/logos/stripe.png" },
   { name: "McKinsey & Company", logo: "/logos/mckinsey.png" },
   { name: "BCG", logo: "/logos/bcg.png" },
   { name: "Bain & Company", logo: "/logos/bain.jpg" },
