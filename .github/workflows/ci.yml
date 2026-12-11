@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine  # match Railway production (Postgres 18)
         env:
           POSTGRES_USER: cba
           POSTGRES_PASSWORD: cba_test
@@ -68,7 +68,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       redis:
-        image: redis:7-alpine
+        image: redis:8-alpine  # match Railway production (Redis 8)
         ports:
           - 6379:6379
         options: >-
@@ -82,6 +82,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
+          python-version: "3.11"  # match apps/backend/Dockerfile (python:3.11-slim)
 
       - name: Install dependencies
         working-directory: apps/backend
@@ -128,46 +129,6 @@ jobs:
 
       - run: pnpm turbo test
 
-  test-e2e:
-    name: E2E Tests
-    runs-on: ubuntu-latest
-    needs: [test-backend, test-frontend]
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: pnpm
-
-      - uses: astral-sh/setup-uv@v5
-        with:
-          enable-cache: true
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Install Playwright browsers
-        run: pnpm --filter @cba/e2e exec playwright install --with-deps chromium firefox
-
-      - name: Start services
-        run: docker compose -f infra/docker-compose.yml up -d --wait postgres redis backend
-        env:
-          COMPOSE_PROFILES: ci
-
-      - name: Run E2E tests
-        run: pnpm --filter @cba/e2e e2e
-        env:
-          BASE_URL_WEBSITE: http://localhost:3001
-          BASE_URL_FRONTEND: http://localhost:3000
-          API_URL: http://localhost:8000
-
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-report
-          path: apps/e2e/playwright-report/
-          retention-days: 7
+  # E2E job removed 2026-12: apps/e2e has a Playwright config but no tests, and the job
+  # depended on an apps/backend/.env that never exists in CI, so it could only fail.
+  # Re-add it alongside the first real spec under apps/e2e/tests/.

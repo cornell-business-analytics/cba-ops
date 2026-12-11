@@ -12,7 +12,7 @@ Three deployable apps share one Postgres database through a single FastAPI backe
                              │ fetch (ISR, tag-based cache)
                              ▼
                     ┌─────────────────┐        ┌──────────────┐
-                    │  apps/backend    │←──────→│  Postgres 16  │
+                    │  apps/backend    │←──────→│  Postgres 18  │
    Club leadership →│  (Railway)       │        └──────────────┘
                     │  FastAPI         │        ┌──────────────┐
                     └────────┬─────────┘←──────→│  Redis        │ (CI-status + image-list cache;
@@ -74,7 +74,7 @@ member (0) < pm (1) < director (2) < recruitment (3) < eboard (4)
 
 ## CMS and ISR revalidation
 
-Website pages are rows in `pages` (`slug`, `status: draft|review|published`, `blocks: JSONB`) — an ordered list of typed blocks (hero, rich text, CTA, team list, project list, event list, FAQ, contact). Blocks are edited as a whole document in the ops tool (`apps/frontend/app/(app)/website/`) and rendered on the site by `apps/website/components/blocks/BlockRenderer.tsx` dispatching per type. JSONB was chosen over a normalized `blocks` table because blocks are always read/written together with their page — see `docs/swe-concepts.md` §4 for the reasoning.
+Website pages are rows in `pages` (`slug`, `status: draft|review|published`, `blocks: JSONB`) — an ordered list of typed blocks (hero, rich text, CTA, team list, project list, event list, FAQ, contact). Blocks are edited as a whole document in the ops tool (`apps/frontend/app/(app)/website/`) and rendered on the site by `apps/website/components/blocks/BlockRenderer.tsx` dispatching per type. JSONB was chosen over a normalized `blocks` table because blocks are always read/written together with their page (one read, one write, no joins).
 
 Publishing a page from the ops tool triggers on-demand ISR: the backend POSTs to `apps/website`'s `/api/revalidate` with a shared `REVALIDATE_SECRET`, tagged to that page's cache tag (`page-{slug}`), so only that page re-renders. `apps/website/lib/api.ts` is the sole point of contact with the backend from the website, and every fetch function there falls back to hardcoded data in `lib/placeholder-data.ts` if the backend call fails — the public site must never hard-fail just because the backend is briefly down.
 
@@ -156,8 +156,9 @@ These look like one feature but are backed by different models and different bac
 
 ## Deployment
 
-- `apps/frontend` and `apps/website` deploy to Vercel as separate projects (own env vars, own build). Turborepo's `env` allowlist in `turbo.json` must list any env var a Next.js build reads — anything missing there is silently stripped even if set in Vercel, and `auth.ts`'s `BACKEND_URL` falls back to `localhost:8000` (a common source of "auth silently fails in prod, no backend logs" — see `docs/swe-concepts.md` §31).
-- `apps/backend` deploys to Railway (`apps/backend/railway.toml`), with Postgres and Redis provisioned there; Alembic migrations run on deploy.
+- `apps/frontend` and `apps/website` deploy to Vercel as separate projects (own env vars, own build). Turborepo's `env` allowlist in `turbo.json` must list any env var a Next.js build reads — anything missing there is silently stripped even if set in Vercel, and `auth.ts`'s `BACKEND_URL` falls back to `localhost:8000` (a common source of "auth silently fails in prod, no backend logs").
+- `apps/backend` deploys to Railway, with Postgres 18 and Redis 8 provisioned there. Build/start/healthcheck/pre-deploy settings are declared in **`.railway/railway.ts`** (Railway Infrastructure as Code) and stored on the service itself — Railway does **not** read that file on deploy. To change them: edit the file, run `railway config plan`, then `railway config apply` (needs `pnpm install` for the `railway` SDK and a logged-in, linked Railway CLI). The pre-deploy command runs `uv run alembic upgrade head`, so migrations run before each new deployment takes traffic. Service variables are deliberately **unmanaged** by IaC — secrets stay in the Railway dashboard only. (`apps/backend/railway.toml` was retired in Dec 2026; Railway stopped reading Config-as-Code files on 2027-01-01. `.railway/.cac-migration.json` is the cutover snapshot used by `railway config migrate undo`.)
+- CI (`.github/workflows/ci.yml`) runs lint, typecheck, frontend tests and backend tests (Postgres 18, Redis 8, Python 3.11 — matching production) on every push/PR to `main`. It was disabled from Apr–Dec 2026; if it goes red, fix it rather than disabling it, since the design-agent merge gate and every human PR rely on it.
 - CORS (`ALLOWED_ORIGINS` in `app/core/config.py`) only matters for the browser-originated calls the *website* makes to `/web/v1`. The ops tool's backend calls happen server-side inside NextAuth's `jwt` callback (Vercel server → Railway), which is never subject to CORS.
 - Observability: Sentry (both backend and, per `pnpm.onlyBuiltDependencies` in `package.json`, likely the frontends too) and OpenTelemetry (FastAPI + SQLAlchemy instrumentation) are wired into the backend (`app/core/logging.py`, `app/core/middleware.py`).
 

@@ -19,16 +19,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
+from app.core.security import create_oauth_state, verify_oauth_state
 from app.db.session import get_db
 from app.models.membership import Membership
 from app.models.recruitment import CoffeeChatApplicant, CoffeeChatEvaluation, CycleParticipant, GmailToken, RecruitmentCycle
 from app.models.user import User, UserRole
-from app.modules.ops.deps import get_current_user, require_role
+from app.modules.ops.deps import ROLE_ORDER, get_current_user, require_role
 
 router = APIRouter(prefix="/recruitment", tags=["recruitment"])
 
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GMAIL_OAUTH_PURPOSE = "gmail_oauth"
 GMAIL_SCOPES = "https://mail.google.com/ https://www.googleapis.com/auth/spreadsheets.readonly https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/userinfo.email"
 
 
@@ -210,7 +212,7 @@ DEFAULT_REJECTION_BODY = """<p>Hello {{applicant_first}},</p>
 async def gmail_auth_url(current_user: User = Depends(require_role(UserRole.director))):
     if not settings.GMAIL_CLIENT_ID:
         raise HTTPException(status_code=503, detail="GMAIL_CLIENT_ID not configured")
-    state = base64.urlsafe_b64encode(str(current_user.id).encode()).decode()
+    state = create_oauth_state(str(current_user.id), GMAIL_OAUTH_PURPOSE)
     url = (
         f"{GOOGLE_AUTH_URL}"
         f"?client_id={settings.GMAIL_CLIENT_ID}"
@@ -226,11 +228,18 @@ async def gmail_auth_url(current_user: User = Depends(require_role(UserRole.dire
 
 @router.get("/gmail-callback")
 async def gmail_callback(code: str = Query(...), state: str = Query(default=""), db: AsyncSession = Depends(get_db)):
-    user_id: uuid.UUID | None = None
+    # This endpoint is unauthenticated (Google redirects the browser here), so the only
+    # thing tying the callback to a user is `state`. Trust it only if we signed it.
+    subject = verify_oauth_state(state, GMAIL_OAUTH_PURPOSE)
+    if subject is None:
+        raise HTTPException(status_code=400, detail="Invalid or expired OAuth state. Start the Gmail connection again.")
     try:
-        user_id = uuid.UUID(base64.urlsafe_b64decode(state.encode()).decode())
-    except Exception:
-        pass
+        user_id = uuid.UUID(subject)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid OAuth state.")
+    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    if user is None or not user.is_active or ROLE_ORDER[user.role] < ROLE_ORDER[UserRole.director]:
+        raise HTTPException(status_code=403, detail="Not allowed to connect Gmail.")
 
     async with httpx.AsyncClient() as client:
         resp = await client.post(GOOGLE_TOKEN_URL, data={

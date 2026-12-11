@@ -19,11 +19,30 @@ why an approved request never produces a PR.
 | `GITHUB_PAT_AGENT` | GitHub Actions secret | The design-agent's push + PR creation (`cba-ops-bot` account) | Leaked: write access (Contents, Pull requests) to this repo under the bot identity |
 | `GITHUB_TOKEN` (backend's, distinct from the Actions default) | Railway env var | Backend's calls to dispatch the workflow, merge PRs, poll CI/deployment status (`cba-ops-bot` account) | Leaked: can trigger workflow runs and merge PRs to `main` |
 | `DESIGN_AGENT_WEBHOOK_SECRET` | GitHub Actions secret + Railway env var (same value in both) | Authenticates the Action's callback into the backend webhook | Leaked: someone could report a fabricated agent-run result — mitigated in code by independently re-verifying the PR branch before merging, but rotate anyway if exposed |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google Cloud Console; Vercel env vars (`apps/frontend`); Railway env var (backend) | Google SSO login for the ops tool | Leaked: someone could impersonate the OAuth app; scoped to `@cornell.edu` accounts by the `hd` check either way |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google Cloud project **`cba-website-494300`** ("CBA Website" — despite the name, it holds the ops-tool login client); Vercel env vars (`apps/frontend`); Railway env var (backend) | Google SSO login for the ops tool | Leaked: someone could impersonate the OAuth app; scoped to `@cornell.edu` accounts by the `hd` check either way |
+| `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` / `GMAIL_REDIRECT_URI` | Google Cloud project **`cba-ops`** ("CBA Ops", Gmail + Sheets + Drive APIs enabled); Railway env vars | The "Connect Gmail" flow in Recruitment: full Gmail send scope plus read-only Sheets/Drive, used to import application/score sheets, download headshots, and send recruitment email from `cornellbusinessanalytics@gmail.com`. Per-user refresh tokens are stored in the `gmail_tokens` table | Leaked secret: someone could run the consent flow as the CBA app. If the consent screen is in **Testing** publishing status, Google expires refresh tokens after 7 days and Recruitment shows "Please reconnect" — check APIs & Services → OAuth consent screen in `cba-ops` |
 | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | Cloudflare dashboard; Railway env var | File uploads (headshots, CMS images) to Cloudflare R2 | Leaked: write access to the `cba-assets` bucket |
 | `NEXTAUTH_SECRET` | Vercel env var (`apps/frontend`) | Signs ops-tool session cookies | Leaked: session forgery. Rotated: invalidates every active ops-tool session immediately |
 | `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY` | Railway env vars | Signs/verifies the backend's own access + refresh tokens (RS256) | Leaked private key: forge backend tokens. Rotated: invalidates all refresh tokens |
 | `VERCEL_PROTECTION_BYPASS_SECRET` | Vercel dashboard (`cba-website` project); Railway env var | Lets design-request reviewers open preview deployments without a Vercel account | Leaked: someone could view preview deployments of the website. No write access, no production impact — lowest-risk secret here |
+
+## Where secrets live (and where they don't)
+
+Each secret lives only in the system that consumes it — don't copy them elsewhere "for safekeeping":
+
+- **Backend runtime secrets** → Railway service variables (`cba-ops` service). The Railway IaC file
+  (`.railway/railway.ts`) deliberately leaves variables unmanaged, so they exist nowhere in git.
+- **Ops-tool secrets** (`NEXTAUTH_SECRET`, Google client) → Vercel project env vars.
+- **Workflow secrets** (`CLAUDE_CODE_OAUTH_TOKEN`, `GH_PAT_AGENT`, `DESIGN_AGENT_WEBHOOK_SECRET`) →
+  GitHub Actions secrets. GitHub secrets are write-only, so they are not a backup.
+- **Account logins** (the club Google account, `cba-ops-bot`, Railway, Vercel, Cloudflare) and
+  their 2FA recovery codes → a shared club password-manager vault (e.g. Bitwarden for orgs or
+  1Password). This is the human-readable backup; without it, losing one person's access can lock
+  the club out.
+
+Both Google Cloud projects (`cba-ops` and `cba-website-494300`) currently have a **single owner**,
+`cornellbusinessanalytics@gmail.com`. Add at least one board member's account as a second Owner
+on each so the OAuth clients stay manageable if that account is ever locked.
 
 ## Letting reviewers see design-request previews
 
@@ -102,7 +121,8 @@ Fill this in at handover time — who currently has access to each of the follow
 - [ ] Vercel team (both `apps/frontend` and `apps/website` projects)
 - [ ] Railway project (backend, Postgres, Redis)
 - [ ] Cloudflare account (R2 bucket)
-- [ ] Google Cloud Console project (OAuth client)
+- [ ] Google Cloud projects `cba-ops` (Gmail/Sheets/Drive client) and `cba-website-494300` (SSO client)
+- [ ] Club password-manager vault (account logins + 2FA recovery codes)
 - [ ] The Claude subscription behind `CLAUDE_CODE_OAUTH_TOKEN`
 
 ## Other ownership transfers (not credentials, but same problem)
@@ -110,7 +130,7 @@ Fill this in at handover time — who currently has access to each of the follow
 - **Vercel project ownership** — transfer both projects via Vercel's team settings, or
   add the new maintainer to the team before the old one's access is removed.
 - **Railway project ownership** — same idea, via Railway's project member settings.
-- **Google Cloud project** — add the new maintainer as an Owner/Editor on the project
-  backing `GOOGLE_CLIENT_ID` before removing the old one.
+- **Google Cloud projects** — add the new maintainer as an Owner/Editor on both `cba-ops`
+  and `cba-website-494300` before removing the old one.
 
 See `docs/architecture.md` for how these credentials fit into the system as a whole.

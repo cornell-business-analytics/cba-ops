@@ -70,6 +70,17 @@ def _make_member_user() -> User:
     )
 
 
+def _make_user_with_role(role: UserRole) -> User:
+    return User(
+        id=uuid.uuid4(),
+        email=f"{role.value}@cornell.edu",
+        name=f"{role.value.title()} User",
+        google_sub=f"{role.value}_google_sub",
+        role=role,
+        is_active=True,
+    )
+
+
 @pytest_asyncio.fixture
 async def _role_clients(db_session: AsyncSession):
     """Sets up both an eboard- and a member-identity client sharing one
@@ -81,7 +92,12 @@ async def _role_clients(db_session: AsyncSession):
     """
     eboard = _make_eboard_user()
     member = _make_member_user()
-    users_by_header = {"eboard": eboard, "member": member}
+    users_by_header = {
+        "eboard": eboard,
+        "member": member,
+        "pm": _make_user_with_role(UserRole.pm),
+        "director": _make_user_with_role(UserRole.director),
+    }
 
     async def override_db():
         yield db_session

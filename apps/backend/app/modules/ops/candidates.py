@@ -43,7 +43,7 @@ router = APIRouter(tags=["candidates"])
 async def list_candidates(
     cycle_id: uuid.UUID | None = None,
     status: CandidateStatus | None = None,
-    _: User = Depends(require_role(UserRole.pm)),
+    _: User = Depends(require_role(UserRole.director)),
     db: AsyncSession = Depends(get_db),
 ):
     query = select(Candidate).order_by(Candidate.name)
@@ -58,7 +58,7 @@ async def list_candidates(
 @router.post("/candidates", response_model=CandidatePublic, status_code=status.HTTP_201_CREATED)
 async def create_candidate(
     body: CandidateCreate,
-    _: User = Depends(require_role(UserRole.pm)),
+    _: User = Depends(require_role(UserRole.director)),
     db: AsyncSession = Depends(get_db),
 ):
     candidate = Candidate(**body.model_dump())
@@ -71,7 +71,7 @@ async def create_candidate(
 @router.get("/candidates/{candidate_id}", response_model=CandidatePublic)
 async def get_candidate(
     candidate_id: uuid.UUID,
-    _: User = Depends(require_role(UserRole.pm)),
+    _: User = Depends(require_role(UserRole.director)),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(select(Candidate).where(Candidate.id == candidate_id))
@@ -85,7 +85,7 @@ async def get_candidate(
 async def update_candidate(
     candidate_id: uuid.UUID,
     body: CandidateUpdate,
-    _: User = Depends(require_role(UserRole.pm)),
+    _: User = Depends(require_role(UserRole.director)),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(select(Candidate).where(Candidate.id == candidate_id))
@@ -103,7 +103,7 @@ async def update_candidate(
 async def update_candidate_status(
     candidate_id: uuid.UUID,
     body: CandidateStatusUpdate,
-    _: User = Depends(require_role(UserRole.pm)),
+    _: User = Depends(require_role(UserRole.director)),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(select(Candidate).where(Candidate.id == candidate_id))
@@ -123,7 +123,7 @@ async def update_candidate_status(
 @router.get("/candidates/{candidate_id}/coffee-chats", response_model=list[CoffeeChatPublic])
 async def get_coffee_chats(
     candidate_id: uuid.UUID,
-    _: User = Depends(require_role(UserRole.pm)),
+    _: User = Depends(require_role(UserRole.director)),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
@@ -263,7 +263,9 @@ async def update_coffee_chat(
 @router.post("/interview-scores", response_model=InterviewScorePublic, status_code=status.HTTP_201_CREATED)
 async def submit_interview_score(
     body: InterviewScoreCreate,
-    current_user: User = Depends(get_current_user),
+    # Was any logged-in user. There is no scoring UI yet; interviewer-scoped access
+    # (only candidates you're assigned to) arrives with the recruitment decider work.
+    current_user: User = Depends(require_role(UserRole.director)),
     db: AsyncSession = Depends(get_db),
 ):
     score = InterviewScore(
@@ -298,7 +300,7 @@ class InterviewScoreEnriched(BaseModel):
 @router.get("/candidates/{candidate_id}/scores", response_model=list[InterviewScoreEnriched])
 async def get_candidate_scores(
     candidate_id: uuid.UUID,
-    _: User = Depends(require_role(UserRole.pm)),
+    _: User = Depends(require_role(UserRole.director)),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
@@ -361,7 +363,7 @@ class CoffeeChatEvaluationPublic(BaseModel):
 @router.get("/candidates/{candidate_id}/coffee-chat-evaluations", response_model=list[CoffeeChatEvaluationPublic])
 async def get_candidate_evaluations(
     candidate_id: uuid.UUID,
-    _: User = Depends(require_role(UserRole.pm)),
+    _: User = Depends(require_role(UserRole.director)),
     db: AsyncSession = Depends(get_db),
 ):
     cand_result = await db.execute(select(Candidate).where(Candidate.id == candidate_id))

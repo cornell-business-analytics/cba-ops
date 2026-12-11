@@ -22,7 +22,7 @@ This platform has two parts:
 | Public site | Next.js 15 (App Router), Tailwind CSS |
 | Ops tool | Next.js 15, shadcn/ui, TanStack Query, NextAuth v5 |
 | API | FastAPI (Python), async SQLAlchemy 2.0, asyncpg |
-| Database | PostgreSQL 16 |
+| Database | PostgreSQL 18 (Railway) |
 | Auth | Google SSO (cornell.edu only) → backend RS256 JWT |
 | File storage | Cloudflare R2 |
 | Background jobs | RQ + Redis |
@@ -66,7 +66,6 @@ You'll need a `.env.local` in each Next.js app and a `.env` in `apps/backend`. S
 ## Docs
 
 - [`docs/architecture.md`](docs/architecture.md) — how the system fits together
-- [`docs/swe-concepts.md`](docs/swe-concepts.md) — engineering concepts used throughout the codebase (auth, migrations, async, RBAC, etc.)
 - [`docs/handover.md`](docs/handover.md) — credential ownership and rotation steps for whoever takes this over next
 
 ## Dev Agent
@@ -102,6 +101,6 @@ See `agent.py` at the project root.
 
 ### Left To Do
 
-- Interview scoring UI — the formal application pipeline's schema and API (`POST /ops/v1/interview-scores`) are built and the deliberation deck already reads from them, but there's no frontend form to submit scores yet
+- Interview scoring UI — the formal application pipeline's schema and API (`POST /ops/v1/interview-scores`) are built and the deliberation deck already reads from them, but there's no frontend form to submit scores yet. In production (Dec 2026) the scoring tables are still empty; scores live in Google Sheets. Being replaced by the in-app recruitment decider work
 - RQ/Redis background jobs are provisioned but unused — coffee-chat pairing emails currently send synchronously inline in the request handler; worth revisiting if email volume grows
 - See `docs/architecture.md` for more detail on both of the above and how the system fits together
