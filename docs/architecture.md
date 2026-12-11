@@ -31,7 +31,8 @@ Three deployable apps share one Postgres database through a single FastAPI backe
 
 `apps/backend/app/main.py` mounts exactly two routers, and the split is the main organizing principle of the backend:
 
-- **`/web/v1`** (`app/modules/web/router.py`) — public, unauthenticated, read-only. Everything `apps/website` fetches: members, events, pages, recruitment-steps copy. Small and deliberately thin.
+- **`/web/v1`** (`app/modules/web/router.py`) — public, unauthenticated, read-only. Everything `apps/website` fetches: members, events, pages, recruitment-steps copy. Small and deliberately thin. The one write is `POST /web/v1/contact` (`app/modules/web/contact.py`): the website's contact form, rate-limited to 5/hour per IP with a honeypot field. Each message is saved to `contact_messages` first, then emailed (plain text, Reply-To = sender) to `cornellbusinessanalytics@gmail.com` via the club's connected Gmail; failures are recorded in `email_error` rather than lost. It's called from the browser, so the website's domains must be in `ALLOWED_ORIGINS`.
+- **Client IPs**: Railway's edge reaches the container from `100.64.0.0/10`; `ProxyHeadersMiddleware` (`app/main.py`, `TRUSTED_PROXY_IPS`) restores the real visitor IP from `X-Forwarded-For` so per-IP rate limits (sign-in, uploads, contact) aren't one shared bucket.
 - **`/ops/v1`** (`app/modules/ops/router.py`) — everything `apps/frontend` uses, authenticated via bearer JWT. It's an umbrella router that includes one sub-router per domain:
 
   | Sub-router | Domain |

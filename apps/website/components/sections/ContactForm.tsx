@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 export function ContactForm() {
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error" | "rate_limited">("idle");
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -14,6 +14,8 @@ export function ContactForm() {
       name: (form.elements.namedItem("name") as HTMLInputElement).value,
       email: (form.elements.namedItem("email") as HTMLInputElement).value,
       message: (form.elements.namedItem("message") as HTMLTextAreaElement).value,
+      // Honeypot: hidden from people, so only bots fill it in. The backend drops those.
+      website: (form.elements.namedItem("website") as HTMLInputElement).value,
     };
 
     try {
@@ -25,7 +27,7 @@ export function ContactForm() {
           body: JSON.stringify(data),
         },
       );
-      setStatus(res.ok ? "success" : "error");
+      setStatus(res.ok ? "success" : res.status === 429 ? "rate_limited" : "error");
     } catch {
       setStatus("error");
     }
@@ -41,7 +43,11 @@ export function ContactForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <div aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden">
+        <label htmlFor="website">Leave this field empty</label>
+        <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+      </div>
       <div>
         <label htmlFor="name" className="block text-sm font-medium text-cba-dark">
           Name
@@ -80,6 +86,12 @@ export function ContactForm() {
           className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-cba-green focus:outline-none focus:ring-1 focus:ring-cba-green"
         />
       </div>
+
+      {status === "rate_limited" && (
+        <p className="text-sm text-red-600">
+          Too many messages from your connection. Please try again later or email us directly.
+        </p>
+      )}
 
       {status === "error" && (
         <p className="text-sm text-red-600">Something went wrong. Please try again or email us directly.</p>

@@ -4,11 +4,13 @@ import structlog
 from fastapi import FastAPI
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.core.config import settings
 from app.core.middleware import RequestTimingMiddleware, add_cors, limiter
 from app.db.session import engine
 from app.modules.ops.router import router as ops_router
+from app.modules.web.contact import router as contact_router
 from app.modules.web.router import router as web_router
 
 logger = structlog.get_logger()
@@ -32,10 +34,14 @@ app = FastAPI(
 
 add_cors(app)
 app.add_middleware(RequestTimingMiddleware)
+# Added last so it runs first: rewrites request.client from X-Forwarded-For (trusted
+# proxies only) before rate limiting or logging read the client address.
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.TRUSTED_PROXY_IPS)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 app.include_router(web_router, prefix="/web/v1")
+app.include_router(contact_router, prefix="/web/v1")
 app.include_router(ops_router, prefix="/ops/v1")
 
 

@@ -102,10 +102,27 @@ SHARED_SENDER = "cornellbusinessanalytics@gmail.com"
 
 async def _get_canonical_token(db: AsyncSession, fallback_user_id: uuid.UUID) -> GmailToken:
     """Return the shared CBA Gmail token when it's connected, else the user's own token."""
-    result = await db.execute(select(GmailToken).where(GmailToken.account_email == SHARED_SENDER))
-    token = result.scalar_one_or_none()
+    token = await get_shared_gmail_token(db)
     if not token:
         return await _get_valid_token(db, fallback_user_id)
+    return token
+
+
+async def get_shared_gmail_token(db: AsyncSession) -> GmailToken | None:
+    """The club account's Gmail token (refreshed if expired), or None if it isn't connected.
+
+    Raises HTTPException(503) if it is connected but Google refuses to refresh it.
+    """
+    # .first() rather than scalar_one_or_none(): several users may each have connected
+    # the shared account, which would otherwise raise MultipleResultsFound.
+    result = await db.execute(
+        select(GmailToken)
+        .where(GmailToken.account_email == SHARED_SENDER)
+        .order_by(GmailToken.updated_at.desc())
+    )
+    token = result.scalars().first()
+    if not token:
+        return None
 
     if token.token_expiry and datetime.now(timezone.utc) >= token.token_expiry:
         async with httpx.AsyncClient() as client:

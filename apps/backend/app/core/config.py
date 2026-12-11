@@ -34,6 +34,12 @@ class Settings(BaseSettings):
         "http://localhost:3001",
     ]
 
+    # Reverse proxies whose X-Forwarded-For we trust, so request.client is the real visitor.
+    # Railway's edge reaches the container from its internal CGNAT range (100.64.0.0/10).
+    # Without this, every request looks like it comes from the proxy and per-IP rate limits
+    # (e.g. Google sign-in at 10/minute) become one bucket shared by the whole club.
+    TRUSTED_PROXY_IPS: str = "100.64.0.0/10,127.0.0.1"
+
     # Sentry
     SENTRY_DSN: str = ""
     SENTRY_TRACES_SAMPLE_RATE: float = 0.2
