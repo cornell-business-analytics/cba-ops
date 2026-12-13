@@ -1,6 +1,7 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    # Matches production (Railway Postgres 18) and CI.
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: cba
       POSTGRES_PASSWORD: cba_dev
@@ -8,7 +9,10 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # Postgres 18 images store data under /var/lib/postgresql/<major>/.
+      # New volume name so an old Postgres 16 volume is left alone (16 data
+      # can't be opened by 18); run `make migrate` after the first start.
+      - postgres18_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U cba -d cba_platform"]
       interval: 5s
@@ -16,7 +20,7 @@ services:
       retries: 10
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     ports:
       - "6379:6379"
     healthcheck:
@@ -92,4 +96,4 @@ services:
     command: pnpm dev
 
 volumes:
-  postgres_data:
+  postgres18_data:
