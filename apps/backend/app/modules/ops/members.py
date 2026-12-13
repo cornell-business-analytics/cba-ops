@@ -14,6 +14,7 @@ from app.models.membership import Membership, ProfileEditRequest
 from app.models.user import AllowedEmail, User, UserRole
 from app.modules.ops.deps import get_current_user, require_role
 from app.schemas.member import (
+    AbroadUpdate,
     MembershipCreate,
     MembershipDetail,
     MembershipPublic,
@@ -253,6 +254,30 @@ async def update_headshot(
     await db.refresh(membership)
     await _revalidate_member(str(membership.user_id))
     return membership
+
+
+@router.patch("/members/{membership_id}/abroad", response_model=MembershipDetail)
+async def set_abroad(
+    membership_id: uuid.UUID,
+    body: AbroadUpdate,
+    _: User = Depends(require_role(UserRole.eboard)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Eboard only: mark a member as studying abroad (or back on campus)."""
+    m = await db.get(Membership, membership_id)
+    if not m:
+        raise HTTPException(status_code=404, detail="Membership not found")
+    m.is_abroad = body.is_abroad
+    location = (body.abroad_location or "").strip()
+    m.abroad_location = (location or None) if body.is_abroad else None
+    await db.commit()
+    user = await db.get(User, m.user_id)
+    return {
+        **{c.key: getattr(m, c.key) for c in m.__table__.columns},
+        "user_name": user.name,
+        "user_email": user.email,
+        "user_role": user.role.value,
+    }
 
 
 # ---------------------------------------------------------------------------

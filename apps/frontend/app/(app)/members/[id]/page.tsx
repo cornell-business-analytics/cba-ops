@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Upload, CheckCircle, Clock, Loader2, XCircle } from "lucide-react";
+import { ArrowLeft, Upload, CheckCircle, Clock, Loader2, Plane, XCircle } from "lucide-react";
+import { AbroadCard } from "@/components/members/AbroadCard";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -388,9 +389,15 @@ export default function MemberProfilePage() {
           )}
         </div>
 
-        {isReadOnly && (
-          <Badge variant="outline">View only</Badge>
-        )}
+        <div className="flex flex-col items-end gap-1.5">
+          {membership.is_abroad && (
+            <Badge variant="info" className="gap-1">
+              <Plane className="h-3 w-3" />
+              Abroad{membership.abroad_location ? ` · ${membership.abroad_location}` : ""}
+            </Badge>
+          )}
+          {isReadOnly && <Badge variant="outline">View only</Badge>}
+        </div>
       </div>
 
       {/* Focal point picker */}
@@ -555,13 +562,15 @@ export default function MemberProfilePage() {
                   <SelectItem value="director">Directors & PMs — Director</SelectItem>
                   <SelectItem value="pm">Directors & PMs — Project Manager</SelectItem>
                   <SelectItem value="analyst">Analysts</SelectItem>
-                  <SelectItem value="abroad">Abroad</SelectItem>
                   <SelectItem value="hidden">Hidden (not on website)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
         )}
+
+        {/* Abroad — eboard only */}
+        {isEboard && <AbroadCard membership={membership} />}
 
         {/* Delete — eboard only */}
         {isEboard && (

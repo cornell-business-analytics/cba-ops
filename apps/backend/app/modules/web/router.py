@@ -162,6 +162,10 @@ async def get_members(
         effective_role = m.website_role or m.user.role.value
         if effective_role == "hidden":
             continue
+        # Abroad members show in the team page's "Abroad" section; their real
+        # position is kept and comes back when eboard clears the flag.
+        if m.is_abroad:
+            effective_role = "abroad"
         out.append(MemberPublic(
             id=m.user.id,
             name=m.user.name,

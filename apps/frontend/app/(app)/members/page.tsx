@@ -5,7 +5,7 @@ import { useAppSession } from "@/hooks/session-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Search, Plus, ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
+import { Search, Plus, ChevronUp, ChevronDown, ChevronsUpDown, Plane } from "lucide-react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -169,13 +169,108 @@ export default function MembersPage() {
       return dir * valA.localeCompare(valB);
     });
 
+  // Members studying abroad get their own section below the main table.
+  const onCampus = filtered.filter((m) => !m.is_abroad);
+  const abroad = filtered.filter((m) => m.is_abroad);
+
+  const renderTable = (rows: MembershipDetail[], abroadView = false) => (
+      <table className="w-full text-sm">
+        <thead className="bg-muted/50 sticky top-0">
+          <tr>
+            {([
+              { label: "Name", field: "name" as SortField },
+              { label: "Role", field: "role" as SortField },
+              { label: "Major", field: "major" as SortField },
+              { label: "Grad Year", field: "grad_year" as SortField },
+            ] as const).map(({ label, field }) => {
+              const active = sortField === field;
+              const Icon = active ? (sortDir === "asc" ? ChevronUp : ChevronDown) : ChevronsUpDown;
+              return (
+                <th key={field} className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                  <button
+                    onClick={() => handleSort(field)}
+                    className="flex items-center gap-1 hover:text-foreground transition-colors"
+                  >
+                    {label}
+                    <Icon className={`h-3 w-3 ${active ? "text-foreground" : "opacity-40"}`} />
+                  </button>
+                </th>
+              );
+            })}
+            <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">{abroadView ? "Where" : "Status"}</th>
+            <th className="px-4 py-2.5" />
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {rows.map((m) => {
+            const initials = m.user_name?.charAt(0).toUpperCase() ?? "?";
+            return (
+              <tr
+                key={m.id}
+                className="hover:bg-muted/20 cursor-pointer transition-colors"
+                onClick={() => router.push(`/members/${m.id}`)}
+              >
+                {/* Name + avatar */}
+                <td className="px-4 py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    {m.headshot_url ? (
+                      <Image
+                        src={m.headshot_url}
+                        alt={m.user_name}
+                        width={28}
+                        height={28}
+                        className="rounded-full object-cover shrink-0"
+                      />
+                    ) : (
+                      <span
+                        className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-white text-xs font-semibold shrink-0 ${avatarColor(m.user_name ?? "")}`}
+                      >
+                        {initials}
+                      </span>
+                    )}
+                    <span className="font-medium">{m.user_name}</span>
+                  </div>
+                </td>
+                <td className="px-4 py-2.5">{m.role_title}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{m.major ?? "—"}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{m.grad_year ?? "—"}</td>
+                <td className="px-4 py-2.5">
+                  {abroadView ? (
+                    <span className="text-muted-foreground">{m.abroad_location ?? "—"}</span>
+                  ) : (
+                    <Badge variant={m.is_active ? "success" : "outline"}>
+                      {m.is_active ? "Active" : "Inactive"}
+                    </Badge>
+                  )}
+                </td>
+                <td className="px-4 py-2.5 text-right">
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <Link href={`/members/${m.id}`}>View profile</Link>
+                  </Button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+  );
+
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold">Members</h1>
           <p className="text-sm text-muted-foreground">
-            {members.filter((m) => m.is_active).length} active
+            {members.filter((m) => m.is_active && !m.is_abroad).length} active
+            {members.some((m) => m.is_abroad) && (
+              <> · {members.filter((m) => m.is_abroad).length} abroad</>
+            )}
             {members.filter((m) => !m.is_active).length > 0 && (
               <> · {members.filter((m) => !m.is_active).length} inactive</>
             )}
@@ -245,89 +340,20 @@ export default function MembersPage() {
         {isLoading ? (
           <SkeletonRows />
         ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 sticky top-0">
-              <tr>
-                {([
-                  { label: "Name", field: "name" as SortField },
-                  { label: "Role", field: "role" as SortField },
-                  { label: "Major", field: "major" as SortField },
-                  { label: "Grad Year", field: "grad_year" as SortField },
-                ] as const).map(({ label, field }) => {
-                  const active = sortField === field;
-                  const Icon = active ? (sortDir === "asc" ? ChevronUp : ChevronDown) : ChevronsUpDown;
-                  return (
-                    <th key={field} className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
-                      <button
-                        onClick={() => handleSort(field)}
-                        className="flex items-center gap-1 hover:text-foreground transition-colors"
-                      >
-                        {label}
-                        <Icon className={`h-3 w-3 ${active ? "text-foreground" : "opacity-40"}`} />
-                      </button>
-                    </th>
-                  );
-                })}
-                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Status</th>
-                <th className="px-4 py-2.5" />
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {filtered.map((m) => {
-                const initials = m.user_name?.charAt(0).toUpperCase() ?? "?";
-                return (
-                  <tr
-                    key={m.id}
-                    className="hover:bg-muted/20 cursor-pointer transition-colors"
-                    onClick={() => router.push(`/members/${m.id}`)}
-                  >
-                    {/* Name + avatar */}
-                    <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-2.5">
-                        {m.headshot_url ? (
-                          <Image
-                            src={m.headshot_url}
-                            alt={m.user_name}
-                            width={28}
-                            height={28}
-                            className="rounded-full object-cover shrink-0"
-                          />
-                        ) : (
-                          <span
-                            className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-white text-xs font-semibold shrink-0 ${avatarColor(m.user_name ?? "")}`}
-                          >
-                            {initials}
-                          </span>
-                        )}
-                        <span className="font-medium">{m.user_name}</span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5">{m.role_title}</td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{m.major ?? "—"}</td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{m.grad_year ?? "—"}</td>
-                    <td className="px-4 py-2.5">
-                      <Badge variant={m.is_active ? "success" : "outline"}>
-                        {m.is_active ? "Active" : "Inactive"}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <Button
-                        asChild
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 text-xs"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Link href={`/members/${m.id}`}>View profile</Link>
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          renderTable(onCampus)
         )}
       </div>
+
+      {!isLoading && abroad.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Plane className="h-4 w-4 text-muted-foreground" />
+            <h2 className="text-sm font-semibold">Abroad</h2>
+            <span className="text-xs text-muted-foreground">{abroad.length}</span>
+          </div>
+          <div className="rounded-lg border bg-white overflow-hidden">{renderTable(abroad, true)}</div>
+        </section>
+      )}
 
       {/* Create cohort dialog */}
       <Dialog open={cohortOpen} onOpenChange={setCohortOpen}>
