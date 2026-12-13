@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { createApi } from "@/lib/api";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 interface Cycle {
   id: string;
@@ -57,6 +58,7 @@ export default function CoffeeChatsPage() {
   });
 
   const createCycle = useMutation({
+    meta: { successMessage: "Cycle created" },
     mutationFn: () => api.post<Cycle>("/ops/v1/recruitment/cycles", {
       name: form.name,
       sheet_id: form.sheet_id || null,
@@ -110,7 +112,7 @@ export default function CoffeeChatsPage() {
 
       {/* Cycles list */}
       {isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <SkeletonRows rows={4} className="rounded-lg border bg-white" />
       ) : cycles.length === 0 ? (
         <div className="rounded-lg border border-dashed p-12 text-center">
           <Coffee className="h-8 w-8 mx-auto text-muted-foreground/40 mb-3" />
@@ -161,8 +163,8 @@ export default function CoffeeChatsPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setNewOpen(false)}>Cancel</Button>
-            <Button onClick={() => createCycle.mutate()} disabled={!form.name || createCycle.isPending}>
-              {createCycle.isPending ? "Creating…" : "Create"}
+            <Button onClick={() => createCycle.mutate()} disabled={!form.name || createCycle.isPending} loading={createCycle.isPending}>
+              Create
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -54,9 +54,12 @@ export interface ProfileEditRequest {
   membership_id: string;
   reviewed_by_id: string | null;
   changes: Record<string, unknown>;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approved" | "rejected" | "superseded";
   reviewer_note: string | null;
+  /** How many member submissions were merged into this request. */
+  submission_count: number;
   created_at: string | null;
+  updated_at: string | null;
 }
 
 export interface MembershipDetail extends Membership {

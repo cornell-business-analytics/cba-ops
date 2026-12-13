@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/recruitment/StatusBadge";
 import { createApi } from "@/lib/api";
 import type { CandidateStatus } from "@cba/types";
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 interface Candidate {
   id: string;
@@ -85,7 +86,7 @@ export default function CandidatePage() {
     enabled: !!session?.accessToken,
   });
 
-  if (isLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (isLoading) return <SkeletonPage />;
   if (!candidate) return <div className="p-6 text-sm text-muted-foreground">Not found.</div>;
 
   return (

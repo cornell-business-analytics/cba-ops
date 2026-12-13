@@ -10,6 +10,7 @@ import { ReviewPanel } from "@/components/design-requests/ReviewPanel";
 import { redirect } from "next/navigation";
 import { Sparkles, Trash2 } from "lucide-react";
 import type { DesignRequest } from "@cba/types";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 const TERMINAL_STATUSES = new Set(["merged", "rejected", "discarded"]);
 const DELETABLE_STATUSES = new Set(["merged", "rejected", "discarded", "agent_failed", "dispatch_failed"]);
@@ -25,6 +26,7 @@ function DeleteButton({ requestId }: { requestId: string }) {
   const api = () => createApi(session?.accessToken);
 
   const del = useMutation({
+    meta: { successMessage: "Request deleted" },
     mutationFn: () => api().delete(`/ops/v1/design-requests/${requestId}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["design-requests"] }),
   });
@@ -72,7 +74,7 @@ export default function DesignRequestsPage() {
       <RequestForm />
 
       {isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <SkeletonRows rows={4} className="rounded-lg border bg-white" />
       ) : requests.length === 0 ? (
         <div className="rounded-lg border bg-white p-12 text-center">
           <Sparkles className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />

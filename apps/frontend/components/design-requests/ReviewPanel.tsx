@@ -29,6 +29,7 @@ export function ReviewPanel({ request }: { request: DesignRequest }) {
   };
 
   const review = useMutation({
+    meta: { successMessage: "Review saved" },
     mutationFn: (status: "approved" | "rejected") =>
       api().patch(`/ops/v1/design-requests/${request.id}/review`, {
         status,
@@ -38,21 +39,25 @@ export function ReviewPanel({ request }: { request: DesignRequest }) {
   });
 
   const retryDispatch = useMutation({
+    meta: { successMessage: "Agent restarted" },
     mutationFn: () => api().post(`/ops/v1/design-requests/${request.id}/retry-dispatch`, {}),
     onSuccess: invalidate,
   });
 
   const confirm = useMutation({
+    meta: { successMessage: "Merged" },
     mutationFn: () => api().post(`/ops/v1/design-requests/${request.id}/confirm`, {}),
     onSuccess: invalidate,
   });
 
   const discard = useMutation({
+    meta: { successMessage: "Request discarded" },
     mutationFn: () => api().post(`/ops/v1/design-requests/${request.id}/discard`, {}),
     onSuccess: invalidate,
   });
 
   const revise = useMutation({
+    meta: { successMessage: "Sent to the agent" },
     mutationFn: () =>
       api().post(`/ops/v1/design-requests/${request.id}/revise`, {
         revision_note: revisionNote,
@@ -167,8 +172,9 @@ export function ReviewPanel({ request }: { request: DesignRequest }) {
                 size="sm"
                 disabled={!revisionNote.trim() || revise.isPending}
                 onClick={() => revise.mutate()}
+                loading={revise.isPending}
               >
-                {revise.isPending ? "Sending…" : "Send to agent"}
+                Send to agent
               </Button>
             </div>
           </div>
@@ -238,8 +244,9 @@ export function ReviewPanel({ request }: { request: DesignRequest }) {
                 size="sm"
                 disabled={!revisionNote.trim() || revise.isPending}
                 onClick={() => revise.mutate()}
+                loading={revise.isPending}
               >
-                {revise.isPending ? "Sending…" : "Send to agent"}
+                Send to agent
               </Button>
             </div>
           </div>
@@ -265,8 +272,9 @@ export function ReviewPanel({ request }: { request: DesignRequest }) {
               size="sm"
               disabled={confirm.isPending || !ciGreen}
               onClick={() => confirm.mutate()}
+              loading={confirm.isPending}
             >
-              {confirm.isPending ? "Merging…" : "Confirm & merge"}
+              Confirm & merge
             </Button>
           </div>
         )}

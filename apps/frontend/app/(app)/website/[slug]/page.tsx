@@ -25,6 +25,7 @@ import { BlockForm } from "@/components/cms/BlockForm";
 import { PublishButton } from "@/components/cms/PublishButton";
 import { createApi } from "@/lib/api";
 import type { Page } from "@cba/types";
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 type Block = { type: string; id: string; [key: string]: unknown };
 
@@ -121,6 +122,7 @@ export default function PageEditorPage() {
   }
 
   const save = useMutation({
+    meta: { successMessage: "Page saved" },
     mutationFn: () => api().patch(`/ops/v1/pages/${slug}`, { blocks }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["page", slug] }); setDirty(false); },
   });
@@ -156,7 +158,7 @@ export default function PageEditorPage() {
     }
   };
 
-  if (isLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (isLoading) return <SkeletonPage />;
   if (!page) return <div className="p-6 text-sm text-muted-foreground">Page not found.</div>;
 
   return (
@@ -176,8 +178,8 @@ export default function PageEditorPage() {
         </div>
         <div className="flex items-center gap-2">
           <PublishButton slug={slug} status={page.status} />
-          <Button size="sm" onClick={() => save.mutate()} disabled={!dirty || save.isPending}>
-            {save.isPending ? "Saving…" : "Save"}
+          <Button size="sm" onClick={() => save.mutate()} disabled={!dirty || save.isPending} loading={save.isPending}>
+            Save
           </Button>
         </div>
       </div>

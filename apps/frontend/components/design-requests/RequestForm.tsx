@@ -71,6 +71,7 @@ export function RequestForm() {
   }
 
   const submit = useMutation({
+    meta: { successMessage: "Request submitted", inlineError: true },
     mutationFn: () => {
       let desc = description;
       let attachment: string | null = null;
@@ -213,8 +214,9 @@ export function RequestForm() {
                   size="sm"
                   disabled={uploading || submit.isPending}
                   onClick={() => fileRef.current?.click()}
+                  loading={uploading}
                 >
-                  {uploading ? "Uploading…" : "Choose file"}
+                  Choose file
                 </Button>
                 {attachmentUrl && <span className="text-xs text-emerald-600 font-medium">Uploaded</span>}
                 {uploadError && <span className="text-xs text-destructive">{uploadError}</span>}
@@ -251,8 +253,9 @@ export function RequestForm() {
                   size="sm"
                   disabled={uploading || submit.isPending}
                   onClick={() => fileRef.current?.click()}
+                  loading={uploading}
                 >
-                  {uploading ? "Uploading…" : "Choose file"}
+                  Choose file
                 </Button>
                 {attachmentUrl && <span className="text-xs text-emerald-600 font-medium">Uploaded</span>}
                 {uploadError && <span className="text-xs text-destructive">{uploadError}</span>}
@@ -299,8 +302,9 @@ export function RequestForm() {
             size="sm"
             disabled={!canSubmit || submit.isPending || uploading}
             onClick={() => submit.mutate()}
+            loading={submit.isPending}
           >
-            {submit.isPending ? "Submitting…" : "Submit request"}
+            Submit request
           </Button>
         </div>
       </div>

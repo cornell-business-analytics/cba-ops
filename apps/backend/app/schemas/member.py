@@ -137,7 +137,9 @@ class ProfileEditRequestPublic(BaseModel):
     changes: dict
     status: str
     reviewer_note: str | None
+    submission_count: int = 1
     created_at: datetime | None = None
+    updated_at: datetime | None = None
 
     model_config = {"from_attributes": True}
 

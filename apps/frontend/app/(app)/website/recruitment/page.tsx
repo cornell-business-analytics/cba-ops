@@ -32,6 +32,7 @@ export default function RecruitmentStepsPage() {
   const { fields, append, remove, move } = useFieldArray({ control, name: "steps" });
 
   const save = useMutation({
+    meta: { successMessage: "Steps saved" },
     mutationFn: (data: FormValues) =>
       api().put("/ops/v1/settings/recruitment-steps", data.steps),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["recruitment-steps"] }),
@@ -49,6 +50,7 @@ export default function RecruitmentStepsPage() {
   }, [noEventsData]);
 
   const saveMessage = useMutation({
+    meta: { successMessage: "Message saved" },
     mutationFn: () =>
       api().put("/ops/v1/settings/recruitment-no-events-message", { message: noEventsMessage }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["recruitment-no-events-message"] }),
@@ -81,8 +83,8 @@ export default function RecruitmentStepsPage() {
           />
         </div>
         <div className="flex items-center gap-3">
-          <Button size="sm" onClick={() => saveMessage.mutate()} disabled={saveMessage.isPending}>
-            {saveMessage.isPending ? "Saving…" : "Save message"}
+          <Button size="sm" onClick={() => saveMessage.mutate()} disabled={saveMessage.isPending} loading={saveMessage.isPending}>
+            Save message
           </Button>
           {saveMessage.isSuccess && (
             <span className="text-sm text-muted-foreground">Saved and published.</span>
@@ -153,8 +155,8 @@ export default function RecruitmentStepsPage() {
           </Button>
 
           <div className="flex items-center gap-3 pt-2">
-            <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? "Saving…" : "Save steps"}
+            <Button type="submit" disabled={save.isPending} loading={save.isPending}>
+              Save steps
             </Button>
             {save.isSuccess && (
               <span className="text-sm text-muted-foreground">Saved and published.</span>

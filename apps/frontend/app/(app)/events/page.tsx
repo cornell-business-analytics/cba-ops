@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createApi } from "@/lib/api";
 import type { Event, RecruitmentStep } from "@cba/types";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 type EventForm = {
   title: string;
@@ -174,6 +175,7 @@ export default function EventsPage() {
   });
 
   const save = useMutation({
+    meta: { successMessage: "Event saved", inlineError: true },
     mutationFn: (data: EventForm) => {
       const toUtc = (val: string) => val ? new Date(val).toISOString() : val;
       const payload = {
@@ -194,6 +196,7 @@ export default function EventsPage() {
   });
 
   const remove = useMutation({
+    meta: { successMessage: "Event deleted" },
     mutationFn: (id: string) => api().delete(`/ops/v1/events/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["events"] }),
   });
@@ -234,6 +237,7 @@ export default function EventsPage() {
   const { fields, append, remove: removeStep, move } = useFieldArray({ control: stepsForm.control, name: "steps" });
 
   const saveSteps = useMutation({
+    meta: { successMessage: "Steps saved" },
     mutationFn: (data: StepsForm) => api().put("/ops/v1/settings/recruitment-steps", data.steps),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["recruitment-steps"] }),
   });
@@ -249,6 +253,7 @@ export default function EventsPage() {
   }, [noEventsData]);
 
   const saveMessage = useMutation({
+    meta: { successMessage: "Message saved" },
     mutationFn: () => api().put("/ops/v1/settings/recruitment-no-events-message", { message: noEventsMessage }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["recruitment-no-events-message"] }),
   });
@@ -389,8 +394,8 @@ export default function EventsPage() {
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={save.isPending}>
-                  {save.isPending ? "Saving…" : "Save"}
+                <Button type="submit" disabled={save.isPending} loading={save.isPending}>
+                  Save
                 </Button>
               </div>
             </form>
@@ -399,7 +404,7 @@ export default function EventsPage() {
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <SkeletonRows rows={4} className="rounded-lg border bg-white" />
       ) : events.length === 0 ? (
         <p className="text-sm text-muted-foreground">No events yet.</p>
       ) : (
@@ -430,8 +435,8 @@ export default function EventsPage() {
             rows={3}
           />
           <div className="flex items-center gap-3">
-            <Button size="sm" onClick={() => saveMessage.mutate()} disabled={saveMessage.isPending}>
-              {saveMessage.isPending ? "Saving…" : "Save message"}
+            <Button size="sm" onClick={() => saveMessage.mutate()} disabled={saveMessage.isPending} loading={saveMessage.isPending}>
+              Save message
             </Button>
             {saveMessage.isSuccess && <span className="text-sm text-muted-foreground">Saved.</span>}
           </div>
@@ -478,8 +483,8 @@ export default function EventsPage() {
               <Plus className="h-4 w-4 mr-1" /> Add step
             </Button>
             <div className="flex items-center gap-3">
-              <Button type="submit" size="sm" disabled={saveSteps.isPending}>
-                {saveSteps.isPending ? "Saving…" : "Save steps"}
+              <Button type="submit" size="sm" disabled={saveSteps.isPending} loading={saveSteps.isPending}>
+                Save steps
               </Button>
               {saveSteps.isSuccess && <span className="text-sm text-muted-foreground">Saved.</span>}
             </div>

@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Float, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -65,7 +65,21 @@ class ProfileEditRequest(UUIDMixin, TimestampMixin, Base):
     )
 
     changes: Mapped[dict] = mapped_column(__import__("sqlalchemy.dialects.postgresql", fromlist=["JSONB"]).JSONB, nullable=False)
-    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)  # pending | approved | rejected
+    # pending | approved | rejected | superseded (legacy duplicate folded into a newer request)
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
     reviewer_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # How many member submissions were folded into this request.
+    submission_count: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
+
+    # At most one pending request per member (see submit_edit_request).
+    __table_args__ = (
+        Index(
+            "uq_profile_edit_requests_one_pending",
+            "membership_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+            sqlite_where=text("status = 'pending'"),  # test DB
+        ),
+    )
 
     membership: Mapped["Membership"] = relationship(back_populates="profile_edit_requests")

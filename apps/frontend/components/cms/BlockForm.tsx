@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useAppSession } from "@/hooks/session-context";
-import { ChevronDown, ChevronUp, Plus, Trash2, Upload } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, Plus, Trash2, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createApi } from "@/lib/api";
@@ -94,8 +94,8 @@ function ImageUploadField({
           disabled={uploading}
           className="flex items-center gap-1 rounded-md border border-input px-3 py-2 text-sm hover:bg-muted disabled:opacity-60 whitespace-nowrap"
         >
-          <Upload className="h-4 w-4" />
-          {uploading ? "Uploading…" : "Upload"}
+          {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+          Upload
         </button>
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
       </div>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAppSession } from "@/hooks/session-context";
+import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { Check, X, Clock, ChevronRight } from "lucide-react";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { createApi } from "@/lib/api";
 import type { ProfileEditRequest, MembershipDetail } from "@cba/types";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 const FIELD_LABELS: Record<string, string> = {
   bio: "Bio",
@@ -60,8 +62,9 @@ export default function EditRequestsPage() {
         status,
         reviewer_note: note ?? null,
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["edit-requests"] });
+    onSuccess: (_data, { status }) => {
+      toast.success(status === "approved" ? "Changes approved" : "Request rejected");
+      return qc.invalidateQueries({ queryKey: ["edit-requests"] });
     },
   });
 
@@ -104,7 +107,7 @@ export default function EditRequestsPage() {
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <SkeletonRows rows={4} className="rounded-lg border bg-white" />
       ) : requests.length === 0 ? (
         <div className="rounded-lg border bg-white p-12 text-center">
           <Clock className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
@@ -137,10 +140,15 @@ export default function EditRequestsPage() {
                         {req.status === "rejected" && (
                           <Badge variant="destructive" className="text-xs">Rejected</Badge>
                         )}
+                        {req.status === "superseded" && (
+                          <Badge variant="secondary" className="text-xs">Merged</Badge>
+                        )}
                       </div>
                       <p className="text-xs text-muted-foreground">
                         {member?.user_email}
                         {req.created_at && ` · ${formatDate(req.created_at)}`}
+                        {req.submission_count > 1 &&
+                          ` · ${req.submission_count} edits combined, latest ${formatDate(req.updated_at)}`}
                       </p>
                     </div>
                   </div>

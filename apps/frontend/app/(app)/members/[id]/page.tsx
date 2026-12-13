@@ -4,10 +4,11 @@ import { useState, useRef, useEffect } from "react";
 import Cropper from "react-easy-crop";
 import type { Area } from "react-easy-crop";
 import { useAppSession } from "@/hooks/session-context";
+import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Upload, CheckCircle, Clock, XCircle } from "lucide-react";
+import { ArrowLeft, Upload, CheckCircle, Clock, Loader2, XCircle } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { createApi } from "@/lib/api";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import type { MembershipDetail, ProfileEditRequest } from "@cba/types";
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 type ProfileFields = {
   name: string;
@@ -75,12 +77,14 @@ function getCroppedBlob(imageSrc: string, pixelCrop: Area): Promise<Blob> {
 function statusVariant(status: string) {
   if (status === "approved") return "success" as const;
   if (status === "rejected") return "destructive" as const;
+  if (status === "superseded") return "secondary" as const;
   return "warning" as const;
 }
 
 function statusIcon(status: string) {
   if (status === "approved") return CheckCircle;
   if (status === "rejected") return XCircle;
+  if (status === "superseded") return CheckCircle;
   return Clock;
 }
 
@@ -151,6 +155,7 @@ export default function MemberProfilePage() {
   });
 
   const directUpdate = useMutation({
+    meta: { successMessage: "Changes saved" },
     mutationFn: (data: Partial<ProfileFields> | Record<string, unknown>) =>
       api().patch(`/ops/v1/members/${id}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["members", id] }),
@@ -174,14 +179,21 @@ export default function MemberProfilePage() {
 
   const requestEdit = useMutation({
     mutationFn: (changes: Partial<ProfileFields>) =>
-      api().post(`/ops/v1/members/${id}/edit-requests`, { changes }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["edit-requests"] }),
+      api().post<ProfileEditRequest>(`/ops/v1/members/${id}/edit-requests`, { changes }),
+    onSuccess: (req) => {
+      toast.success(
+        req.submission_count > 1 ? "Added to your pending request" : "Sent for review",
+        req.submission_count > 1 ? { description: "Your latest values are the ones that will be reviewed." } : undefined,
+      );
+      return qc.invalidateQueries({ queryKey: ["edit-requests"] });
+    },
   });
 
   const reviewRequest = useMutation({
     mutationFn: ({ reqId, status, note }: { reqId: string; status: string; note?: string }) =>
       api().patch(`/ops/v1/edit-requests/${reqId}/review`, { status, reviewer_note: note }),
-    onSuccess: () => {
+    onSuccess: (_data, { status }) => {
+      toast.success(status === "approved" ? "Changes approved" : "Request rejected");
       qc.invalidateQueries({ queryKey: ["edit-requests"] });
       qc.invalidateQueries({ queryKey: ["members", id] });
     },
@@ -209,6 +221,7 @@ export default function MemberProfilePage() {
   };
 
   const setHeadshotUrl = useMutation({
+    meta: { successMessage: "Headshot updated" },
     mutationFn: (url: string) =>
       api().patch(`/ops/v1/members/${id}/headshot`, { headshot_url: url }),
     onSuccess: () => {
@@ -281,7 +294,7 @@ export default function MemberProfilePage() {
 
   const memberEditRequests = editRequests.filter((r) => r.membership_id === id);
 
-  if (isLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (isLoading) return <SkeletonPage />;
   if (!membership) return <div className="p-6 text-sm text-muted-foreground">Member not found.</div>;
 
   return (
@@ -311,10 +324,12 @@ export default function MemberProfilePage() {
               <button
                 onClick={() => fileRef.current?.click()}
                 disabled={uploading}
-                className="absolute inset-0 rounded-full bg-black/40 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                className={`absolute inset-0 rounded-full bg-black/40 text-white transition-opacity flex items-center justify-center ${
+                  uploading ? "opacity-100 cursor-wait" : "opacity-0 group-hover:opacity-100"
+                }`}
               >
                 {uploading ? (
-                  <span className="text-xs">…</span>
+                  <Loader2 className="h-5 w-5 animate-spin" />
                 ) : (
                   <Upload className="h-5 w-5" />
                 )}
@@ -402,9 +417,14 @@ export default function MemberProfilePage() {
               }}
             />
           </div>
-          {updateFocalPoint.isPending && (
-            <p className="text-xs text-muted-foreground">Saving…</p>
-          )}
+          <p
+            className={`flex items-center gap-1.5 text-xs text-muted-foreground transition-opacity duration-200 ${
+              updateFocalPoint.isPending ? "opacity-100" : "opacity-0"
+            }`}
+            aria-live="polite"
+          >
+            <Loader2 className="h-3 w-3 animate-spin" /> Saving focus point
+          </p>
         </div>
       )}
 
@@ -560,8 +580,9 @@ export default function MemberProfilePage() {
                   variant="destructive"
                   disabled={deleteMembership.isPending}
                   onClick={() => deleteMembership.mutate()}
+                  loading={deleteMembership.isPending}
                 >
-                  {deleteMembership.isPending ? "Deleting…" : "Yes, delete"}
+                  Yes, delete
                 </Button>
               </div>
             ) : (
@@ -581,18 +602,14 @@ export default function MemberProfilePage() {
             <Button
               type="submit"
               size="sm"
-              disabled={!isDirty || directUpdate.isPending || requestEdit.isPending}
+              disabled={!isDirty}
+              loading={directUpdate.isPending || requestEdit.isPending}
             >
-              {canDirectEdit
-                ? directUpdate.isPending ? "Saving…" : "Save changes"
-                : requestEdit.isPending ? "Submitting…" : "Submit for review"}
+              {canDirectEdit ? "Save changes" : "Submit for review"}
             </Button>
           </div>
         )}
 
-        {requestEdit.isSuccess && (
-          <p className="text-sm text-green-600 text-right">Edit request submitted.</p>
-        )}
       </form>
 
       {cropSrc && (
@@ -625,8 +642,8 @@ export default function MemberProfilePage() {
               />
               <div className="flex justify-end gap-2">
                 <Button size="sm" variant="outline" onClick={() => setCropSrc(null)}>Cancel</Button>
-                <Button size="sm" onClick={handleCropConfirm} disabled={uploading}>
-                  {uploading ? "Uploading…" : "Crop & Upload"}
+                <Button size="sm" onClick={handleCropConfirm} disabled={uploading} loading={uploading}>
+                  Crop & Upload
                 </Button>
               </div>
             </div>

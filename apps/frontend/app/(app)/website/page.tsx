@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { createApi } from "@/lib/api";
 import { PageHeader } from "@/components/layout/PageHeader";
 import type { Page } from "@cba/types";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 type NewPageForm = { slug: string; title: string };
 
@@ -37,6 +38,7 @@ export default function WebsitePage() {
   });
 
   const create = useMutation({
+    meta: { successMessage: "Page created" },
     mutationFn: (data: NewPageForm) => api().post("/ops/v1/pages", { ...data, blocks: [] }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["pages"] }); setOpen(false); reset(); },
   });
@@ -85,7 +87,7 @@ export default function WebsitePage() {
 
       <div className="rounded-lg border bg-white overflow-hidden">
         {isLoading ? (
-          <p className="p-4 text-sm text-muted-foreground">Loading…</p>
+          <SkeletonRows />
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-muted/50">

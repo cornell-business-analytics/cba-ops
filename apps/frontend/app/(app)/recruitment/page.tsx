@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { StatusBadge } from "@/components/recruitment/StatusBadge";
 import { createApi } from "@/lib/api";
 import type { CandidateStatus } from "@cba/types";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 interface ApplicationCycle {
   id: string;
@@ -68,6 +69,14 @@ const STATUS_BORDER: Record<CandidateStatus, string> = {
   rejected:     "border-l-red-400",
   withdrawn:    "border-l-gray-300",
 };
+
+// "Spring 2027" → sortable number (newest first when sorted desc). Unknown names sort last.
+function semesterOrder(name: string): number {
+  const m = name.match(/(Winter|Spring|Summer|Fall)\s+(\d{4})/i);
+  if (!m) return -1;
+  const term = ["winter", "spring", "summer", "fall"].indexOf(m[1].toLowerCase());
+  return Number(m[2]) * 10 + term;
+}
 
 function toSheetUrl(raw: string): string {
   const s = raw.trim();
@@ -142,12 +151,23 @@ export default function RecruitmentPage() {
     enabled: !!session?.accessToken && !!selectedCycleId && (canManage || session?.role === "director"),
   });
 
-  // Auto-select active cycle (or first) on load
+  // No auto-select: the user picks a cycle first. The choice lives in ?cycle=
+  // so refresh and "back" from a candidate return to the same cycle.
   useEffect(() => {
     if (selectedCycleId || cycles.length === 0) return;
-    const active = cycles.find((c) => c.is_active) ?? cycles[0];
-    setSelectedCycleId(active.id);
+    const fromUrl = new URLSearchParams(window.location.search).get("cycle");
+    if (fromUrl && cycles.some((c) => c.id === fromUrl)) setSelectedCycleId(fromUrl);
   }, [cycles, selectedCycleId]);
+
+  function selectCycle(id: string) {
+    setSelectedCycleId(id);
+    setSearch("");
+    setSelectedIds(new Set());
+    const url = id ? `${window.location.pathname}?cycle=${id}` : window.location.pathname;
+    window.history.replaceState(null, "", url);
+  }
+
+  const sortedCycles = [...cycles].sort((a, b) => semesterOrder(b.name) - semesterOrder(a.name));
 
   // Sync round URL inputs when rounds data loads
   useEffect(() => {
@@ -165,13 +185,14 @@ export default function RecruitmentPage() {
   const selectedCycle = cycles.find((c) => c.id === selectedCycleId) ?? null;
 
   const createCycle = useMutation({
+    meta: { successMessage: "Cycle created", inlineError: true },
     mutationFn: () => api().post<ApplicationCycle>("/ops/v1/cycles", {
       name: newCycleForm.name,
       sheet_url: newCycleForm.sheet_url || null,
     }),
     onSuccess: (data: ApplicationCycle) => {
       qc.invalidateQueries({ queryKey: ["app-cycles"] });
-      setSelectedCycleId(data.id);
+      selectCycle(data.id);
       setNewCycleOpen(false);
       setNewCycleForm({ name: "", sheet_url: "" });
     },
@@ -221,6 +242,7 @@ export default function RecruitmentPage() {
   }
 
   const toggleActive = useMutation({
+    meta: { successMessage: "Cycle updated" },
     mutationFn: (cycle: ApplicationCycle) =>
       api().patch<ApplicationCycle>(`/ops/v1/cycles/${cycle.id}`, { is_active: !cycle.is_active }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["app-cycles"] }),
@@ -246,6 +268,7 @@ export default function RecruitmentPage() {
   });
 
   const saveColMap = useMutation({
+    meta: { successMessage: "Column mapping saved" },
     mutationFn: (mapping: Record<string, string>) =>
       api().patch<ApplicationCycle>(`/ops/v1/cycles/${selectedCycleId}`, { column_mapping: mapping }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["app-cycles"] }); setColMapOpen(false); },
@@ -370,6 +393,7 @@ export default function RecruitmentPage() {
   });
 
   const createRound = useMutation({
+    meta: { successMessage: "Round created" },
     mutationFn: (form: typeof newRoundForm) =>
       api().post<InterviewRound>(`/ops/v1/cycles/${selectedCycleId}/rounds`, {
         ...form,
@@ -465,24 +489,55 @@ export default function RecruitmentPage() {
       </div>
 
       {/* Cycle selector */}
-      <div className="flex items-center gap-2 flex-wrap">
-        {cycles.map((c) => (
-          <button
-            key={c.id}
-            onClick={() => { setSelectedCycleId(c.id); setSearch(""); setSelectedIds(new Set()); }}
-            className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
-              selectedCycleId === c.id
-                ? "border-foreground bg-foreground text-background"
-                : "border-border bg-white text-foreground hover:bg-muted/40"
-            }`}
-          >
-            {c.name}
-            {c.is_active && (
-              <span className={`h-1.5 w-1.5 rounded-full ${selectedCycleId === c.id ? "bg-emerald-400" : "bg-emerald-500"}`} />
-            )}
-          </button>
-        ))}
-      </div>
+      {!selectedCycle ? (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">Choose a cycle to open.</p>
+          {cyclesLoading ? (
+            <SkeletonRows rows={4} className="rounded-lg border bg-white" />
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {sortedCycles.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => selectCycle(c.id)}
+                  className="group flex items-center justify-between rounded-lg border bg-white px-4 py-4 text-left transition-colors hover:border-foreground/40 hover:bg-muted/30"
+                >
+                  <div>
+                    <p className="font-medium">{c.name}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {c.is_active ? "Active" : "Inactive"}
+                      {c.sheet_url ? " · Sheet connected" : " · No sheet"}
+                    </p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => selectCycle("")}>
+            All cycles
+          </Button>
+          {sortedCycles.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => selectCycle(c.id)}
+              className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
+                selectedCycleId === c.id
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-white text-foreground hover:bg-muted/40"
+              }`}
+            >
+              {c.name}
+              {c.is_active && (
+                <span className={`h-1.5 w-1.5 rounded-full ${selectedCycleId === c.id ? "bg-emerald-400" : "bg-emerald-500"}`} />
+              )}
+            </button>
+          ))}
+        </div>
+      )}
 
       {selectedCycle && (
         <>
@@ -662,9 +717,10 @@ export default function RecruitmentPage() {
                   onClick={downloadDelibDeck}
                   disabled={delibLoading || candidates.length === 0}
                   title="Download PowerPoint delib deck for interviewing/offer/accepted candidates"
+                  loading={delibLoading}
                 >
                   <FileDown className="h-4 w-4 mr-1" />
-                  {delibLoading ? "Generating…" : "Delib Deck"}
+                  Delib Deck
                 </Button>
                 {delibError && (
                   <span className="text-xs text-destructive max-w-xs text-right font-mono">{delibError}</span>
@@ -697,7 +753,7 @@ export default function RecruitmentPage() {
           {/* Table */}
           <div className="rounded-lg border bg-white overflow-hidden">
             {candidatesLoading ? (
-              <p className="p-4 text-sm text-muted-foreground">Loading candidates…</p>
+              <SkeletonRows />
             ) : filtered.length === 0 ? (
               <div className="p-10 text-center">
                 <p className="text-sm text-muted-foreground">
@@ -835,8 +891,8 @@ export default function RecruitmentPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setColMapOpen(false)}>Cancel</Button>
-            <Button onClick={() => saveColMap.mutate(colMapForm)} disabled={saveColMap.isPending}>
-              {saveColMap.isPending ? "Saving…" : "Save"}
+            <Button onClick={() => saveColMap.mutate(colMapForm)} disabled={saveColMap.isPending} loading={saveColMap.isPending}>
+              Save
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -851,8 +907,8 @@ export default function RecruitmentPage() {
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteHsOpen(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={() => purgeHeadshots.mutate()} disabled={purgeHeadshots.isPending}>
-              {purgeHeadshots.isPending ? "Deleting…" : "Delete headshots"}
+            <Button variant="destructive" onClick={() => purgeHeadshots.mutate()} disabled={purgeHeadshots.isPending} loading={purgeHeadshots.isPending}>
+              Delete headshots
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -899,8 +955,9 @@ export default function RecruitmentPage() {
             <Button
               onClick={() => createRound.mutate(newRoundForm)}
               disabled={!newRoundForm.name.trim() || createRound.isPending}
+              loading={createRound.isPending}
             >
-              {createRound.isPending ? "Creating…" : "Create round"}
+              Create round
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -943,8 +1000,8 @@ export default function RecruitmentPage() {
               {sheetSaved ? "Close" : "Cancel"}
             </Button>
             {!sheetSaved && (
-              <Button onClick={() => saveSheetUrl.mutate()} disabled={!sheetUrl.trim() || saveSheetUrl.isPending}>
-                {saveSheetUrl.isPending ? "Saving…" : "Save"}
+              <Button onClick={() => saveSheetUrl.mutate()} disabled={!sheetUrl.trim() || saveSheetUrl.isPending} loading={saveSheetUrl.isPending}>
+                Save
               </Button>
             )}
           </DialogFooter>
@@ -1114,8 +1171,9 @@ export default function RecruitmentPage() {
                 className="bg-emerald-600 hover:bg-emerald-700 text-white"
                 disabled={bulkAdvance.isPending}
                 onClick={() => bulkAdvance.mutate()}
+                loading={bulkAdvance.isPending}
               >
-                {bulkAdvance.isPending ? "Sending…" : "Confirm & send"}
+                Confirm & send
               </Button>
             )}
           </DialogFooter>
@@ -1162,8 +1220,8 @@ export default function RecruitmentPage() {
                 Review email →
               </Button>
             ) : (
-              <Button variant="destructive" disabled={bulkReject.isPending} onClick={() => bulkReject.mutate()}>
-                {bulkReject.isPending ? "Sending…" : "Confirm & send"}
+              <Button variant="destructive" disabled={bulkReject.isPending} onClick={() => bulkReject.mutate()} loading={bulkReject.isPending}>
+                Confirm & send
               </Button>
             )}
           </DialogFooter>
@@ -1218,8 +1276,8 @@ function NewCycleDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={onSubmit} disabled={!form.name.trim() || isPending}>
-            {isPending ? "Creating…" : "Create cycle"}
+          <Button onClick={onSubmit} disabled={!form.name.trim() || isPending} loading={isPending}>
+            Create cycle
           </Button>
         </DialogFooter>
       </DialogContent>

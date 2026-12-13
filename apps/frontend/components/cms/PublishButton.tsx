@@ -26,6 +26,7 @@ export function PublishButton({ slug, status }: Props) {
   const config = STATUS_CONFIG[status as keyof typeof STATUS_CONFIG];
 
   const publish = useMutation({
+    meta: { successMessage: "Published to the website" },
     mutationFn: () => api().post(`/ops/v1/pages/${slug}/publish`, {}),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["page", slug] });
@@ -34,6 +35,7 @@ export function PublishButton({ slug, status }: Props) {
   });
 
   const setReview = useMutation({
+    meta: { successMessage: "Sent for review" },
     mutationFn: () => api().patch(`/ops/v1/pages/${slug}`, { status: "review" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["page", slug] }),
   });
@@ -56,8 +58,8 @@ export function PublishButton({ slug, status }: Props) {
       )}
 
       {config.next === "published" && (
-        <Button size="sm" onClick={() => publish.mutate()} disabled={publish.isPending}>
-          {publish.isPending ? "Publishing…" : "Publish"}
+        <Button size="sm" onClick={() => publish.mutate()} disabled={publish.isPending} loading={publish.isPending}>
+          Publish
         </Button>
       )}
     </div>

@@ -6,6 +6,7 @@ import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { createApi } from "@/lib/api";
 import type { AnalyticsOverview, Event } from "@cba/types";
+import { Skeleton } from "@/components/ui/skeleton";
 
 function getSemester(): string {
   const now = new Date();
@@ -56,7 +57,7 @@ export default function DashboardPage() {
           <div className="mb-8">
             <div className="text-5xl font-bold tabular-nums tracking-tight leading-none">
               {statsLoading ? (
-                <span className="text-muted-foreground/30">—</span>
+                <Skeleton className="h-12 w-24" />
               ) : (
                 overview?.total_members ?? 0
               )}
@@ -71,7 +72,7 @@ export default function DashboardPage() {
             ].map(({ key, label }) => (
               <div key={key}>
                 <div className="text-2xl font-semibold tabular-nums">
-                  {statsLoading ? "—" : (overview?.[key] ?? 0)}
+                  {statsLoading ? <Skeleton className="h-7 w-12" /> : (overview?.[key] ?? 0)}
                 </div>
                 <p className="mt-1 text-xs leading-snug text-muted-foreground">{label}</p>
               </div>

@@ -4,6 +4,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -281,10 +282,47 @@ async def submit_edit_request(
     if invalid:
         raise HTTPException(status_code=400, detail=f"Fields not editable: {', '.join(invalid)}")
 
-    req = ProfileEditRequest(membership_id=membership_id, changes=body.changes)
-    db.add(req)
-    await db.commit()
+    if not body.changes:
+        raise HTTPException(status_code=400, detail="No changes submitted")
+
+    # One pending request per member: fold new edits into the open request so
+    # the reviewer sees a single profile update with the latest value per field.
+    for attempt in range(2):
+        try:
+            req = await _upsert_pending_edit(db, membership_id, body.changes)
+            await db.commit()
+            break
+        except IntegrityError:
+            # Two first submits raced past the lookup; the partial unique index
+            # rejected the second insert. Retry once and it merges instead.
+            await db.rollback()
+            if attempt == 1:
+                raise
     await db.refresh(req)
+    return req
+
+
+async def _upsert_pending_edit(
+    db: AsyncSession, membership_id: uuid.UUID, changes: dict
+) -> ProfileEditRequest:
+    existing = (
+        await db.execute(
+            select(ProfileEditRequest)
+            .where(
+                ProfileEditRequest.membership_id == membership_id,
+                ProfileEditRequest.status == "pending",
+            )
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if existing:
+        # Reassign (not mutate in place) so SQLAlchemy flags the JSONB change.
+        existing.changes = {**existing.changes, **changes}
+        existing.submission_count += 1
+        return existing
+    req = ProfileEditRequest(membership_id=membership_id, changes=changes)
+    db.add(req)
+    await db.flush()
     return req
 
 
@@ -309,7 +347,7 @@ async def review_edit_request(
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(ProfileEditRequest).where(ProfileEditRequest.id == request_id)
+        select(ProfileEditRequest).where(ProfileEditRequest.id == request_id).with_for_update()
     )
     req = result.scalar_one_or_none()
     if not req:
@@ -317,6 +355,10 @@ async def review_edit_request(
     if req.status != "pending":
         raise HTTPException(status_code=400, detail="Already reviewed")
 
+    if body.status not in ("approved", "rejected"):
+        raise HTTPException(status_code=400, detail="status must be 'approved' or 'rejected'")
+
+    membership = None
     req.status = body.status
     req.reviewed_by_id = current_user.id
     req.reviewer_note = body.reviewer_note
@@ -333,4 +375,6 @@ async def review_edit_request(
 
     await db.commit()
     await db.refresh(req)
+    if body.status == "approved" and membership:
+        await _revalidate_member(str(membership.user_id))
     return req

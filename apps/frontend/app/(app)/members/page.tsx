@@ -27,6 +27,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { createApi } from "@/lib/api";
 import type { MembershipDetail, Cohort } from "@cba/types";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 interface MemberCreate {
   email: string;
@@ -39,6 +40,24 @@ interface MemberCreate {
 
 type SortField = "name" | "role" | "major" | "grad_year";
 const ROLE_RANK: Record<string, number> = { eboard: 3, director: 2, pm: 1, member: 0 };
+
+// Club position, using the same rule as the public team page: the website_role
+// override wins, otherwise fall back to the account role.
+type Position = "eboard" | "director" | "pm" | "analyst" | "hidden";
+const POSITIONS: { value: Position; label: string }[] = [
+  { value: "eboard", label: "E-Board" },
+  { value: "director", label: "Director" },
+  { value: "pm", label: "PM" },
+  { value: "analyst", label: "Analyst" },
+  { value: "hidden", label: "Hidden from site" },
+];
+
+function memberPosition(m: MembershipDetail): Position {
+  const role = m.website_role || m.user_role;
+  if (role === "eboard" || role === "director" || role === "pm" || role === "hidden") return role;
+  if (role === "recruitment") return "director";
+  return "analyst";
+}
 
 const AVATAR_PALETTE = [
   "bg-red-500", "bg-orange-500", "bg-amber-500", "bg-yellow-500",
@@ -58,6 +77,7 @@ export default function MembersPage() {
 
   const [search, setSearch] = useState("");
   const [cohortFilter, setCohortFilter] = useState<string>("all");
+  const [positionFilter, setPositionFilter] = useState<Position | "all">("all");
   const [sortField, setSortField] = useState<SortField | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [addOpen, setAddOpen] = useState(false);
@@ -88,6 +108,7 @@ export default function MembersPage() {
   });
 
   const createCohort = useMutation({
+    meta: { successMessage: "Cohort created" },
     mutationFn: () => api.post<Cohort>("/ops/v1/cohorts", { semester: `${newSemester.term} ${newSemester.year}` }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cohorts"] });
@@ -104,6 +125,7 @@ export default function MembersPage() {
   const sortedCohorts = [...cohorts].sort((a, b) => parseSemesterOrder(b.semester) - parseSemesterOrder(a.semester));
 
   const addMutation = useMutation({
+    meta: { successMessage: "Member added", inlineError: true },
     mutationFn: () =>
       api.post<MembershipDetail>("/ops/v1/members/invite", {
         email: form.email.trim().toLowerCase(),
@@ -133,7 +155,8 @@ export default function MembersPage() {
         m.role_title.toLowerCase().includes(search.toLowerCase()) ||
         (m.major ?? "").toLowerCase().includes(search.toLowerCase());
       const matchCohort = cohortFilter === "all" || m.cohort_id === cohortFilter;
-      return matchSearch && matchCohort;
+      const matchPosition = positionFilter === "all" || memberPosition(m) === positionFilter;
+      return matchSearch && matchCohort && matchPosition;
     })
     .sort((a, b) => {
       if (!sortField) return 0;
@@ -179,6 +202,25 @@ export default function MembersPage() {
             )}
           </div>
 
+          {/* Position filter */}
+          <Select value={positionFilter} onValueChange={(v) => setPositionFilter(v as Position | "all")}>
+            <SelectTrigger className="w-44">
+              <SelectValue placeholder="All positions" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All positions</SelectItem>
+              {POSITIONS.map((p) => {
+                const count = members.filter((m) => memberPosition(m) === p.value).length;
+                if (p.value === "hidden" && count === 0) return null;
+                return (
+                  <SelectItem key={p.value} value={p.value}>
+                    {p.label} ({count})
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
+
           {/* Search */}
           <div className="relative w-56">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -201,7 +243,7 @@ export default function MembersPage() {
 
       <div className="rounded-lg border bg-white overflow-hidden">
         {isLoading ? (
-          <p className="p-4 text-sm text-muted-foreground">Loading…</p>
+          <SkeletonRows />
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-muted/50 sticky top-0">
@@ -319,8 +361,9 @@ export default function MembersPage() {
             <Button
               onClick={() => createCohort.mutate()}
               disabled={!newSemester.year.trim() || createCohort.isPending}
+              loading={createCohort.isPending}
             >
-              {createCohort.isPending ? "Creating…" : "Create"}
+              Create
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -400,8 +443,9 @@ export default function MembersPage() {
             <Button
               onClick={() => addMutation.mutate()}
               disabled={!form.email.trim() || addMutation.isPending}
+              loading={addMutation.isPending}
             >
-              {addMutation.isPending ? "Adding…" : "Add Member"}
+              Add Member
             </Button>
           </DialogFooter>
         </DialogContent>

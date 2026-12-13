@@ -25,6 +25,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createApi, ApiError } from "@/lib/api";
 import type { AllowedEmail, User, UserRole } from "@cba/types";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 const ROLES: UserRole[] = ["member", "pm", "director", "recruitment", "eboard"];
 
@@ -75,6 +76,7 @@ export default function AccessPage() {
   });
 
   const deleteEmailMutation = useMutation({
+    meta: { successMessage: "Email removed" },
     mutationFn: (id: string) => api.delete(`/ops/v1/access/allowed-emails/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["allowed-emails"] }),
   });
@@ -119,7 +121,7 @@ export default function AccessPage() {
 
           <div className="rounded-lg border bg-white overflow-hidden">
             {loadingEmails ? (
-              <p className="p-4 text-sm text-muted-foreground">Loading…</p>
+              <SkeletonRows />
             ) : allowedEmails.length === 0 ? (
               <p className="p-4 text-sm text-muted-foreground">No emails in the allowlist.</p>
             ) : (
@@ -159,7 +161,7 @@ export default function AccessPage() {
         <TabsContent value="roles" className="space-y-4 mt-4">
           <div className="rounded-lg border bg-white overflow-hidden">
             {loadingUsers ? (
-              <p className="p-4 text-sm text-muted-foreground">Loading…</p>
+              <SkeletonRows />
             ) : (
               <table className="w-full text-sm">
                 <thead className="bg-muted/50">
@@ -199,8 +201,9 @@ export default function AccessPage() {
                             size="sm"
                             disabled={!isDirty || savingRoles[u.id]}
                             onClick={() => handleRoleSave(u.id)}
+                            loading={savingRoles[u.id]}
                           >
-                            {savingRoles[u.id] ? "Saving…" : "Save"}
+                            Save
                           </Button>
                         </td>
                       </tr>

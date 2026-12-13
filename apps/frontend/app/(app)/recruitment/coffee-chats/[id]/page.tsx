@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createApi } from "@/lib/api";
 import type { MembershipDetail } from "@cba/types";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 interface ColMap {
   name_col: string;
@@ -409,6 +410,7 @@ export default function CycleDetailPage() {
   });
 
   const sendAllMutation = useMutation({
+    meta: { inlineError: true },
     mutationFn: () =>
       api.post<{ sent: number; failed: { applicant_name: string; error: string }[] }>(`/ops/v1/recruitment/cycles/${id}/send-all-pairing-emails`, {}),
     onSuccess: (data) => {
@@ -418,6 +420,7 @@ export default function CycleDetailPage() {
   });
 
   const updateCycle = useMutation({
+    meta: { successMessage: "Settings saved" },
     mutationFn: (data: Partial<Cycle>) => api.patch<Cycle>(`/ops/v1/recruitment/cycles/${id}`, {
       name: data.name,
       sheet_id: data.sheet_id,
@@ -493,7 +496,7 @@ export default function CycleDetailPage() {
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div>
-            <h1 className="text-xl font-semibold">{cycle?.name ?? "Loading…"}</h1>
+            <h1 className="text-xl font-semibold">{cycle?.name ?? <span className="skeleton inline-block h-6 w-40 align-middle rounded-md" aria-hidden />}</h1>
             <p className="text-sm text-muted-foreground">
               {applicants.length} applicants · {sentCount} sent · {unpairedCount} unpaired
             </p>
@@ -671,8 +674,9 @@ export default function CycleDetailPage() {
                 className="h-7 text-xs bg-violet-600 hover:bg-violet-700"
                 disabled={applyAutoPair.isPending}
                 onClick={() => lastAutoPairPayload && applyAutoPair.mutate(lastAutoPairPayload)}
+                loading={applyAutoPair.isPending}
               >
-                {applyAutoPair.isPending ? "Applying…" : "Apply All"}
+                Apply All
               </Button>
             </div>
           </div>
@@ -680,7 +684,7 @@ export default function CycleDetailPage() {
 
         <div className="rounded-lg border bg-white overflow-x-auto">
         {isLoading ? (
-          <p className="p-4 text-sm text-muted-foreground">Loading applicants…</p>
+          <SkeletonRows />
         ) : applicants.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted-foreground">
             {cycle?.sheet_id
@@ -1023,8 +1027,8 @@ export default function CycleDetailPage() {
               )}
               <DialogFooter>
                 <Button variant="outline" onClick={() => { setSendAllOpen(false); setSendAllResult(null); sendAllMutation.reset(); }}>Cancel</Button>
-                <Button disabled={sendAllMutation.isPending} onClick={() => sendAllMutation.mutate()}>
-                  {sendAllMutation.isPending ? "Sending…" : `Send ${pairedUnsentCount} email${pairedUnsentCount !== 1 ? "s" : ""}`}
+                <Button disabled={sendAllMutation.isPending} onClick={() => sendAllMutation.mutate()} loading={sendAllMutation.isPending}>
+                  {`Send ${pairedUnsentCount} email${pairedUnsentCount !== 1 ? "s" : ""}`}
                 </Button>
               </DialogFooter>
             </>
@@ -1055,9 +1059,9 @@ export default function CycleDetailPage() {
             <Button
               variant={confirmDialog?.action === "reject" || confirmDialog?.action === "delete" ? "destructive" : "default"}
               onClick={handleConfirm}
-              disabled={isPending}
+              loading={isPending}
             >
-              {isPending ? "Working…" : confirmDialog?.action === "send" ? "Send email" : confirmDialog?.action === "reject" ? "Send rejection" : confirmDialog?.action === "delete" ? "Delete" : "Reset"}
+              {confirmDialog?.action === "send" ? "Send email" : confirmDialog?.action === "reject" ? "Send rejection" : confirmDialog?.action === "delete" ? "Delete" : "Reset"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1302,8 +1306,9 @@ export default function CycleDetailPage() {
                 setLastAutoPairPayload(payload);
                 previewAutoPair.mutate(payload);
               }}
+              loading={previewAutoPair.isPending}
             >
-              {previewAutoPair.isPending ? "Generating preview…" : "Preview in table"}
+              Preview in table
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1411,8 +1416,8 @@ export default function CycleDetailPage() {
             {settingsError && <p className="text-xs text-destructive w-full">{settingsError}</p>}
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => { setSettingsOpen(false); setSettingsError(null); }}>Cancel</Button>
-              <Button onClick={() => updateCycle.mutate(settingsForm)} disabled={updateCycle.isPending}>
-                {updateCycle.isPending ? "Saving…" : "Save"}
+              <Button onClick={() => updateCycle.mutate(settingsForm)} disabled={updateCycle.isPending} loading={updateCycle.isPending}>
+                Save
               </Button>
             </div>
           </DialogFooter>
