@@ -40,7 +40,7 @@ export function MoveToAlumniCard({ membership }: { membership: MembershipDetail 
   });
 
   return (
-    <div className="rounded-lg border bg-card p-4 space-y-3">
+    <div className="rounded-xl border bg-card shadow-surface p-4 space-y-3">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-sm font-semibold flex items-center gap-1.5">

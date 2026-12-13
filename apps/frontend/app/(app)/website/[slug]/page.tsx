@@ -26,6 +26,7 @@ import { PublishButton } from "@/components/cms/PublishButton";
 import { createApi } from "@/lib/api";
 import type { Page } from "@cba/types";
 import { SkeletonPage } from "@/components/ui/skeleton";
+import { Page as PageShell } from "@/components/layout/Page";
 
 type Block = { type: string; id: string; [key: string]: unknown };
 
@@ -69,7 +70,7 @@ function SortableBlock({
   };
 
   return (
-    <div ref={setNodeRef} style={style} className="rounded-lg border bg-card">
+    <div ref={setNodeRef} style={style} className="rounded-xl border bg-card shadow-surface">
       <div className="flex items-center gap-2 px-4 py-3 border-b">
         <button {...listeners} {...attributes} className="cursor-grab text-muted-foreground hover:text-foreground">
           <GripVertical className="h-4 w-4" />
@@ -162,7 +163,7 @@ export default function PageEditorPage() {
   if (!page) return <div className="p-6 text-sm text-muted-foreground">Page not found.</div>;
 
   return (
-    <div className="p-6 max-w-2xl space-y-4">
+    <PageShell width="narrow">
       <button
         onClick={() => router.back()}
         className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -173,7 +174,7 @@ export default function PageEditorPage() {
       {/* Header */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">{page.title}</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">{page.title}</h1>
           <p className="text-sm font-mono text-muted-foreground">/{slug}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -223,6 +224,6 @@ export default function PageEditorPage() {
           </div>
         )}
       </div>
-    </div>
+    </PageShell>
   );
 }

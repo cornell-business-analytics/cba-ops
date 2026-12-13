@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useAppSession } from "@/hooks/session-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { FileText, Plus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +15,8 @@ import { createApi } from "@/lib/api";
 import { PageHeader } from "@/components/layout/PageHeader";
 import type { Page } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Page as PageShell } from "@/components/layout/Page";
 
 type NewPageForm = { slug: string; title: string };
 
@@ -44,22 +46,12 @@ export default function WebsitePage() {
   });
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="rounded-lg border bg-card p-4 flex items-center justify-between">
-        <div>
-          <p className="font-medium text-sm">Recruitment process steps</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Edit the steps shown on the public recruitment page.</p>
-        </div>
-        <Link href="/website/recruitment" className="text-xs text-muted-foreground hover:text-foreground hover:underline">
-          Edit →
-        </Link>
-      </div>
-
+    <PageShell>
       <div className="space-y-4">
       <Dialog open={open} onOpenChange={setOpen}>
         <PageHeader
-          title="Website Pages"
-          subtitle={`${pages.length} page${pages.length !== 1 ? "s" : ""}`}
+          title="Website"
+          description="Pages on the public site that you can edit from here."
           action={
             <DialogTrigger asChild>
               <Button size="sm"><Plus className="h-4 w-4 mr-1" />New page</Button>
@@ -85,9 +77,16 @@ export default function WebsitePage() {
         </DialogContent>
       </Dialog>
 
-      <div className="rounded-lg border bg-card overflow-hidden">
+      <div className="overflow-hidden rounded-xl border bg-card shadow-surface">
         {isLoading ? (
           <SkeletonRows />
+        ) : pages.length === 0 ? (
+          <EmptyState
+            icon={FileText}
+            title="No CMS pages yet"
+            description="The website is using its built-in content. Create a page here to manage it from CBA Ops."
+            className="rounded-none border-0"
+          />
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-muted/50">
@@ -125,6 +124,16 @@ export default function WebsitePage() {
         )}
       </div>
       </div>
-    </div>
+
+      <div className="flex items-center justify-between rounded-xl border bg-card p-4 shadow-surface">
+        <div>
+          <p className="font-medium text-sm">Recruitment process steps</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Edit the steps shown on the public recruitment page.</p>
+        </div>
+        <Link href="/website/recruitment" className="text-xs text-muted-foreground hover:text-foreground hover:underline">
+          Edit →
+        </Link>
+      </div>
+    </PageShell>
   );
 }

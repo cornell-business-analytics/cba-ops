@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useAppSession } from "@/hooks/session-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Trash2, Plus } from "lucide-react";
+import { MailPlus, Plus, Trash2 } from "lucide-react";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +26,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createApi, ApiError } from "@/lib/api";
 import type { AllowedEmail, User, UserRole } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { Page } from "@/components/layout/Page";
 
 const ROLES: UserRole[] = ["member", "pm", "director", "recruitment", "eboard"];
 
@@ -99,11 +102,8 @@ export default function AccessPage() {
   }
 
   return (
-    <div className="p-6 space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">Access Management</h1>
-        <p className="text-sm text-muted-foreground">Control who can sign in and manage user roles</p>
-      </div>
+    <Page>
+      <PageHeader title="Access" description="Control who can sign in, and what each person can do." />
 
       <Tabs defaultValue="emails">
         <TabsList>
@@ -119,11 +119,16 @@ export default function AccessPage() {
             </Button>
           </div>
 
-          <div className="rounded-lg border bg-card overflow-hidden">
+          <div className="rounded-xl border bg-card shadow-surface overflow-hidden">
             {loadingEmails ? (
               <SkeletonRows />
             ) : allowedEmails.length === 0 ? (
-              <p className="p-4 text-sm text-muted-foreground">No emails in the allowlist.</p>
+              <EmptyState
+                icon={MailPlus}
+                title="No one on the allowlist yet"
+                description="Anyone with a Cornell Google account you add here can sign in to CBA Ops."
+                className="rounded-none border-0"
+              />
             ) : (
               <table className="w-full text-sm">
                 <thead className="bg-muted/50">
@@ -159,7 +164,7 @@ export default function AccessPage() {
         </TabsContent>
 
         <TabsContent value="roles" className="space-y-4 mt-4">
-          <div className="rounded-lg border bg-card overflow-hidden">
+          <div className="rounded-xl border bg-card shadow-surface overflow-hidden">
             {loadingUsers ? (
               <SkeletonRows />
             ) : (
@@ -246,6 +251,6 @@ export default function AccessPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Page>
   );
 }

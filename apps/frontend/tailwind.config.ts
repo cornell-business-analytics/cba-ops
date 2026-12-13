@@ -51,7 +51,26 @@ const config: Config = {
           "accent-foreground": "hsl(var(--sidebar-accent-foreground))",
         },
       },
+      fontFamily: {
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "var(--font-sans)", "ui-sans-serif", "sans-serif"],
+      },
+      boxShadow: {
+        // Surfaces sit on the page with a hairline border plus a soft, low shadow.
+        surface: "0 1px 2px hsl(var(--shadow-color) / 0.04), 0 1px 3px hsl(var(--shadow-color) / 0.04)",
+        raised: "0 1px 2px hsl(var(--shadow-color) / 0.06), 0 8px 24px -6px hsl(var(--shadow-color) / 0.12)",
+      },
+      keyframes: {
+        "page-in": {
+          from: { opacity: "0", transform: "translateY(4px)" },
+          to: { opacity: "1", transform: "none" },
+        },
+      },
+      animation: {
+        "page-in": "page-in 220ms cubic-bezier(0.2, 0, 0, 1) both",
+      },
       borderRadius: {
+        xl: "calc(var(--radius) + 4px)",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",

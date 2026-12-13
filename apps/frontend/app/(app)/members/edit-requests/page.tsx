@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { createApi } from "@/lib/api";
 import type { ProfileEditRequest, MembershipDetail } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { Page } from "@/components/layout/Page";
 
 const FIELD_LABELS: Record<string, string> = {
   bio: "Bio",
@@ -79,10 +80,10 @@ export default function EditRequestsPage() {
   const pending = requests.filter((r) => r.status === "pending");
 
   return (
-    <div className="p-6 max-w-4xl space-y-5">
+    <Page width="narrow">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Profile Edit Requests</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">Profile Edit Requests</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             {pending.length > 0
               ? `${pending.length} pending request${pending.length !== 1 ? "s" : ""}`
@@ -107,9 +108,9 @@ export default function EditRequestsPage() {
       </div>
 
       {isLoading ? (
-        <SkeletonRows rows={4} className="rounded-lg border bg-card" />
+        <SkeletonRows rows={4} className="rounded-xl border bg-card shadow-surface" />
       ) : requests.length === 0 ? (
-        <div className="rounded-lg border bg-card p-12 text-center">
+        <div className="rounded-xl border bg-card shadow-surface p-12 text-center">
           <Clock className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
           <p className="text-sm text-muted-foreground">
             {filter === "pending" ? "No pending requests." : "No requests found."}
@@ -214,6 +215,6 @@ export default function EditRequestsPage() {
           })}
         </div>
       )}
-    </div>
+    </Page>
   );
 }

@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/recruitment/StatusBadge";
 import { createApi } from "@/lib/api";
 import type { CandidateStatus } from "@cba/types";
 import { SkeletonPage } from "@/components/ui/skeleton";
+import { Page } from "@/components/layout/Page";
 
 interface Candidate {
   id: string;
@@ -99,7 +100,7 @@ export default function CandidatePage() {
   if (!candidate) return <div className="p-6 text-sm text-muted-foreground">Not found.</div>;
 
   return (
-    <div className="p-6 max-w-3xl space-y-6">
+    <Page width="narrow">
       <button
         onClick={() => router.back()}
         className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -122,14 +123,14 @@ export default function CandidatePage() {
 
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-semibold">{candidate.name}</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">{candidate.name}</h1>
           <p className="text-sm text-muted-foreground">{candidate.cornell_email} · {candidate.net_id}</p>
         </div>
         <StatusBadge status={candidate.status} />
       </div>
 
       {/* Info grid */}
-      <div className="grid grid-cols-2 gap-4 rounded-lg border bg-card p-4 text-sm">
+      <div className="grid grid-cols-2 gap-4 rounded-xl border bg-card shadow-surface p-4 text-sm">
         {[
           ["Major", candidate.major],
           ["Grad Year", candidate.grad_year],
@@ -173,7 +174,7 @@ export default function CandidatePage() {
         ).sort((a, b) => a.round_number - b.round_number);
 
         return (
-          <div className="rounded-lg border bg-card p-4 space-y-4">
+          <div className="rounded-xl border bg-card shadow-surface p-4 space-y-4">
             <h2 className="text-sm font-semibold">Interview Scores</h2>
             {rounds.map((round) => {
               const categories = Array.from(new Set(round.scores.map(s => s.category_name ?? ""))).filter(Boolean);
@@ -255,7 +256,7 @@ export default function CandidatePage() {
         </div>
       )}
       {evaluations.length > 0 && (
-        <div className="rounded-lg border bg-card p-4 space-y-3">
+        <div className="rounded-xl border bg-card shadow-surface p-4 space-y-3">
           <h2 className="text-sm font-semibold">Coffee Chat Evaluations</h2>
           <ul className="space-y-3">
             {evaluations.map((ev) => {
@@ -299,11 +300,11 @@ export default function CandidatePage() {
 
       {/* Internal notes */}
       {candidate.notes && (
-        <div className="rounded-lg border bg-card p-4 space-y-1">
+        <div className="rounded-xl border bg-card shadow-surface p-4 space-y-1">
           <h2 className="text-sm font-semibold">Internal Notes</h2>
           <p className="text-sm text-muted-foreground whitespace-pre-wrap">{candidate.notes}</p>
         </div>
       )}
-    </div>
+    </Page>
   );
 }

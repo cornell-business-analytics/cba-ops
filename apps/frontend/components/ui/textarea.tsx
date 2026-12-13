@@ -6,9 +6,9 @@ export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextArea
 const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ className, ...props }, ref) => (
   <textarea
     className={cn(
-      "flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors",
+      "flex w-full rounded-md border border-input bg-card px-3 py-2 text-sm shadow-surface transition-[border-color,box-shadow]",
       "placeholder:text-muted-foreground",
-      "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+      "hover:border-foreground/20 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/15",
       "disabled:cursor-not-allowed disabled:opacity-50",
       className,
     )}

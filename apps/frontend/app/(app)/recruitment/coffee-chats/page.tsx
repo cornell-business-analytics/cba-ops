@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { createApi } from "@/lib/api";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { Page } from "@/components/layout/Page";
 
 interface Cycle {
   id: string;
@@ -73,10 +74,10 @@ export default function CoffeeChatsPage() {
   });
 
   return (
-    <div className="p-6 space-y-6 max-w-4xl">
+    <Page>
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold flex items-center gap-2">
+          <h1 className="font-display text-2xl font-semibold tracking-tight flex items-center gap-2">
             <Coffee className="h-5 w-5" /> Coffee Chats
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">Import applicants, assign pairings, send emails via Gmail.</p>
@@ -112,7 +113,7 @@ export default function CoffeeChatsPage() {
 
       {/* Cycles list */}
       {isLoading ? (
-        <SkeletonRows rows={4} className="rounded-lg border bg-card" />
+        <SkeletonRows rows={4} className="rounded-xl border bg-card shadow-surface" />
       ) : cycles.length === 0 ? (
         <div className="rounded-lg border border-dashed p-12 text-center">
           <Coffee className="h-8 w-8 mx-auto text-muted-foreground/40 mb-3" />
@@ -124,7 +125,7 @@ export default function CoffeeChatsPage() {
             <button
               key={c.id}
               onClick={() => router.push(`/recruitment/coffee-chats/${c.id}`)}
-              className="w-full flex items-center justify-between rounded-lg border bg-card px-5 py-4 text-left hover:bg-muted/30 transition-colors"
+              className="w-full flex items-center justify-between rounded-xl border bg-card shadow-surface px-5 py-4 text-left hover:bg-muted/30 transition-colors"
             >
               <div>
                 <p className="font-medium">{c.name}</p>
@@ -169,6 +170,6 @@ export default function CoffeeChatsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Page>
   );
 }

@@ -21,6 +21,7 @@ import { createApi } from "@/lib/api";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import type { MembershipDetail, ProfileEditRequest } from "@cba/types";
 import { SkeletonPage } from "@/components/ui/skeleton";
+import { Page } from "@/components/layout/Page";
 
 type ProfileFields = {
   name: string;
@@ -304,7 +305,7 @@ export default function MemberProfilePage() {
   if (!membership) return <div className="p-6 text-sm text-muted-foreground">Member not found.</div>;
 
   return (
-    <div className="p-6 max-w-2xl space-y-6">
+    <Page width="narrow">
       <button
         onClick={() => router.back()}
         className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -346,7 +347,7 @@ export default function MemberProfilePage() {
         </div>
 
         <div className="flex-1 min-w-0">
-          <h1 className="text-xl font-semibold">{membership.user_name}</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">{membership.user_name}</h1>
           <p className="text-sm text-muted-foreground">{membership.user_email}</p>
           <p className="text-sm text-muted-foreground mt-0.5">{membership.role_title}</p>
           {uploadError && (
@@ -403,7 +404,7 @@ export default function MemberProfilePage() {
 
       {/* Focal point picker */}
       {adjustingCrop && membership.headshot_url && (
-        <div className="rounded-lg border bg-card p-4 space-y-2">
+        <div className="rounded-xl border bg-card shadow-surface p-4 space-y-2">
           <p className="text-sm font-semibold">Adjust crop</p>
           <p className="text-xs text-muted-foreground">Click anywhere on the photo to set where it centers in the card.</p>
           <div
@@ -442,7 +443,7 @@ export default function MemberProfilePage() {
 
       {/* Profile form */}
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <div className="rounded-lg border bg-card p-4 space-y-4">
+        <div className="rounded-xl border bg-card shadow-surface p-4 space-y-4">
           <h2 className="text-sm font-semibold">Profile</h2>
           <div className="grid grid-cols-2 gap-4">
             {EDIT_FIELDS.map(({ key, label, multiline }) => (
@@ -489,7 +490,7 @@ export default function MemberProfilePage() {
 
         {/* Active status — directors+ */}
         {canDirectEdit && (
-          <div className="rounded-lg border bg-card p-4 flex items-center justify-between">
+          <div className="rounded-xl border bg-card shadow-surface p-4 flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold">Member status</p>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -514,7 +515,7 @@ export default function MemberProfilePage() {
 
         {/* Hide from website — directors+ */}
         {canDirectEdit && (
-          <div className="rounded-lg border bg-card p-4 flex items-center justify-between">
+          <div className="rounded-xl border bg-card shadow-surface p-4 flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold">Hide from website</p>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -543,7 +544,7 @@ export default function MemberProfilePage() {
 
         {/* Website section — eboard only */}
         {isEboard && (
-          <div className="rounded-lg border bg-card p-4 space-y-2">
+          <div className="rounded-xl border bg-card shadow-surface p-4 space-y-2">
             <h2 className="text-sm font-semibold">Website</h2>
             <p className="text-xs text-muted-foreground">Controls which section this member appears in on the public team page. Independent of their ops tool role.</p>
             <div className="flex items-center gap-3 pt-1">
@@ -670,7 +671,7 @@ export default function MemberProfilePage() {
 
       {/* Pending edit requests (directors only) */}
       {isDirectorOrAbove && memberEditRequests.length > 0 && (
-        <div className="rounded-lg border bg-card overflow-hidden">
+        <div className="rounded-xl border bg-card shadow-surface overflow-hidden">
           <div className="px-4 py-3 border-b">
             <h2 className="text-sm font-semibold">Edit Requests</h2>
           </div>
@@ -722,6 +723,6 @@ export default function MemberProfilePage() {
           </div>
         </div>
       )}
-    </div>
+    </Page>
   );
 }
