@@ -643,6 +643,7 @@ class ApplicantPublic(BaseModel):
     pairing_status: str
     gmail_message_id: str | None
     sent_at: datetime | None
+    chat_outcome: str | None = None
     model_config = {"from_attributes": True}
 
 
@@ -678,6 +679,7 @@ async def list_applicants(
             paired_member_name=member_name,
             pairing_status=a.pairing_status,
             gmail_message_id=a.gmail_message_id, sent_at=a.sent_at,
+            chat_outcome=a.chat_outcome,
         ))
     return out
 
@@ -702,6 +704,7 @@ async def update_pairing(
 
     if body.membership_id is not None:
         applicant.paired_membership_id = body.membership_id
+        applicant.chat_outcome = None  # new pairing, fresh chat
         if applicant.pairing_status == "unpaired":
             applicant.pairing_status = "paired"
     if body.notes is not None:
@@ -727,6 +730,7 @@ async def remove_pairing(
     if not applicant:
         raise HTTPException(status_code=404, detail="Applicant not found")
     applicant.paired_membership_id = None
+    applicant.chat_outcome = None
     applicant.pairing_status = "unpaired"
     await db.commit()
     return {"ok": True}
@@ -1505,6 +1509,7 @@ async def auto_pair(
         for a_id, m_id, _ in assignments:
             applicant = applicant_map[a_id]
             applicant.paired_membership_id = m_id
+            applicant.chat_outcome = None
             applicant.pairing_status = "paired"
         await db.commit()
 

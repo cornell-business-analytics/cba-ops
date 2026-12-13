@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Coffee, Mail, Pencil } from "lucide-react";
+import { CheckCircle2, Coffee, Mail, Pencil, Undo2, UserX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,7 @@ interface MyCoffeeChat {
   cycle_name: string;
   pairing_status: "paired" | "sent";
   sent_at: string | null;
+  chat_outcome: "no_chat" | "cleared" | null;
   evaluation: MyEvaluation | null;
 }
 
@@ -49,8 +50,9 @@ export default function MyCoffeeChatsPage() {
     queryFn: () => api.get("/ops/v1/my-coffee-chats"),
     enabled: !!session?.accessToken,
   });
-  const pending = chats.filter((c) => !c.evaluation);
+  const pending = chats.filter((c) => !c.evaluation && !c.chat_outcome);
   const done = chats.filter((c) => c.evaluation);
+  const skipped = chats.filter((c) => !c.evaluation && c.chat_outcome);
 
   return (
     <div className="p-6 space-y-6 max-w-4xl">
@@ -94,6 +96,15 @@ export default function MyCoffeeChatsPage() {
               {done.map((c) => <ChatCard key={c.applicant_id} chat={c} />)}
             </section>
           )}
+
+          {skipped.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="flex items-center gap-2 text-sm font-semibold">
+                Didn&apos;t happen <span className="text-xs font-normal text-muted-foreground">{skipped.length}</span>
+              </h2>
+              {skipped.map((c) => <SkippedRow key={c.applicant_id} chat={c} />)}
+            </section>
+          )}
         </>
       )}
     </div>
@@ -124,6 +135,12 @@ function ChatCard({ chat }: { chat: MyCoffeeChat }) {
       setEditing(false);
       await qc.invalidateQueries({ queryKey: ["my-coffee-chats"] });
     },
+  });
+
+  const noChat = useMutation({
+    meta: { successMessage: `Moved ${chat.name.split(" ")[0]} to “Didn’t happen”` },
+    mutationFn: () => api.put(`/ops/v1/my-coffee-chats/${chat.applicant_id}/outcome`, { happened: false }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["my-coffee-chats"] }),
   });
 
   const details = [chat.major, chat.grad_date && `Class of ${chat.grad_date}`].filter(Boolean).join(" · ");
@@ -206,7 +223,19 @@ function ChatCard({ chat }: { chat: MyCoffeeChat }) {
               className="bg-white"
             />
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex items-center justify-end gap-2">
+            {!ev && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="mr-auto text-muted-foreground"
+                loading={noChat.isPending}
+                onClick={() => noChat.mutate()}
+                title="The chat never took place, so there's nothing to score"
+              >
+                <UserX className="h-3.5 w-3.5 mr-1.5" /> Chat didn&apos;t happen
+              </Button>
+            )}
             {ev && (
               <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
                 Cancel
@@ -218,6 +247,26 @@ function ChatCard({ chat }: { chat: MyCoffeeChat }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function SkippedRow({ chat }: { chat: MyCoffeeChat }) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const undo = useMutation({
+    mutationFn: () => api.put(`/ops/v1/my-coffee-chats/${chat.applicant_id}/outcome`, { happened: true }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["my-coffee-chats"] }),
+  });
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border bg-white px-4 py-2.5 text-sm">
+      <div className="min-w-0">
+        <span className="font-medium">{chat.name}</span>
+        <span className="ml-2 text-xs text-muted-foreground">{chat.cycle_name} · no score needed</span>
+      </div>
+      <Button size="sm" variant="ghost" className="h-7 text-muted-foreground" loading={undo.isPending} onClick={() => undo.mutate()}>
+        <Undo2 className="h-3.5 w-3.5 mr-1" /> It did happen
+      </Button>
     </div>
   );
 }

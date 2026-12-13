@@ -50,13 +50,13 @@ export function Sidebar() {
 
   // Coffee chats assigned to me that I haven't scored yet.
   const api = useApi();
-  const { data: myChats } = useQuery<{ evaluation: unknown }[]>({
+  const { data: myChats } = useQuery<{ evaluation: unknown; chat_outcome: string | null }[]>({
     queryKey: ["my-coffee-chats"],
     queryFn: () => api.get("/ops/v1/my-coffee-chats"),
     enabled: !!session?.accessToken,
     staleTime: 60_000,
   });
-  const pendingChats = myChats?.filter((c) => !c.evaluation).length ?? 0;
+  const pendingChats = myChats?.filter((c) => !c.evaluation && !c.chat_outcome).length ?? 0;
 
   return (
     <aside className="flex h-screen w-56 flex-col bg-sidebar text-sidebar-foreground">

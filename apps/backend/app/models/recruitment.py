@@ -72,6 +72,11 @@ class CoffeeChatApplicant(UUIDMixin, TimestampMixin, Base):
     gmail_message_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # Why an assigned chat won't be scored. None: waiting on (or has) a score.
+    # "no_chat": the paired member said the chat never happened.
+    # "cleared": eboard cleared it from everyone's to-score list.
+    chat_outcome: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
     cycle: Mapped["RecruitmentCycle"] = relationship(back_populates="applicants")
     paired_membership: Mapped["Membership | None"] = relationship()  # noqa: F821
 

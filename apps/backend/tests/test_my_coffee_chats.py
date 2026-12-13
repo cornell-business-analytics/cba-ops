@@ -116,3 +116,50 @@ async def test_form_submission_counts_as_done(ctx):
 async def test_members_cannot_list_everyones_evaluations(ctx):
     r = await ctx["member"].get(f"/ops/v1/recruitment/cycles/{ctx['cycle'].id}/evaluations")
     assert r.status_code == 403
+
+
+async def test_mark_chat_as_never_happened_and_undo(ctx):
+    url = f"/ops/v1/my-coffee-chats/{ctx['mine'].id}/outcome"
+    r = await ctx["member"].put(url, json={"happened": False})
+    assert r.status_code == 204, r.text
+    chats = (await ctx["member"].get("/ops/v1/my-coffee-chats")).json()
+    # Still listed (so it can be undone), but last and not pending.
+    assert [c["name"] for c in chats] == ["Ben Applicant", "Ava Applicant"]
+    assert chats[-1]["chat_outcome"] == "no_chat"
+
+    await ctx["member"].put(url, json={"happened": True})
+    chats = (await ctx["member"].get("/ops/v1/my-coffee-chats")).json()
+    assert all(c["chat_outcome"] is None for c in chats)
+
+    # Scoring it also clears the flag; scored chats can't be marked "didn't happen".
+    await ctx["member"].put(url, json={"happened": False})
+    await ctx["member"].put(f"/ops/v1/my-coffee-chats/{ctx['mine'].id}/evaluation", json={"score": 2, "comments": "ok"})
+    await ctx["db"].refresh(ctx["mine"])
+    assert ctx["mine"].chat_outcome is None
+    assert (await ctx["member"].put(url, json={"happened": False})).status_code == 409
+
+    # Not mine.
+    r = await ctx["member"].put(f"/ops/v1/my-coffee-chats/{ctx['theirs'].id}/outcome", json={"happened": False})
+    assert r.status_code == 404
+
+
+async def test_eboard_clears_pending_chats(ctx):
+    # Ava is scored; Ben and Cal are still pending.
+    await ctx["member"].put(f"/ops/v1/my-coffee-chats/{ctx['mine'].id}/evaluation", json={"score": 2, "comments": "ok"})
+    url = f"/ops/v1/my-coffee-chats/cycles/{ctx['cycle'].id}/clear-pending"
+
+    assert (await ctx["member"].post(url)).status_code == 403
+
+    r = await ctx["eboard"].post(url + "?dry_run=true")
+    assert r.json() == {"chats": 2, "members": 2}
+    await ctx["db"].refresh(ctx["mine2"])
+    assert ctx["mine2"].chat_outcome is None  # dry run changed nothing
+
+    r = await ctx["eboard"].post(url)
+    assert r.json() == {"chats": 2, "members": 2}
+    chats = (await ctx["member"].get("/ops/v1/my-coffee-chats")).json()
+    assert [c["name"] for c in chats] == ["Ava Applicant"]  # only the scored one is left
+    assert chats[0]["evaluation"]["score"] == 2
+
+    # Nothing left to clear.
+    assert (await ctx["eboard"].post(url)).json() == {"chats": 0, "members": 0}
