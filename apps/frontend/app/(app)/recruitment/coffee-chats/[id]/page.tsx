@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { createApi } from "@/lib/api";
 import type { MembershipDetail } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { ClearPendingChats } from "@/components/recruitment/ClearPendingChats";
 
 interface ColMap {
   name_col: string;
@@ -96,6 +97,7 @@ interface Applicant {
   pairing_status: string;
   gmail_message_id: string | null;
   sent_at: string | null;
+  chat_outcome?: "no_chat" | "cleared" | null;
 }
 
 function gradDateToYear(gradDate: string | null): string {
@@ -567,6 +569,7 @@ export default function CycleDetailPage() {
               </Button>
             </div>
           )}
+          {session?.role === "eboard" && <ClearPendingChats cycleId={id} />}
           <Button size="sm" variant="outline" onClick={handleOpenSettings}>
             <Settings className="h-4 w-4 mr-1" /> Settings
           </Button>
@@ -761,9 +764,20 @@ export default function CycleDetailPage() {
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <Badge variant={STATUS_BADGE[a.pairing_status] ?? "outline"}>
-                      {statusLabel(a.pairing_status)}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <Badge variant={STATUS_BADGE[a.pairing_status] ?? "outline"}>
+                        {statusLabel(a.pairing_status)}
+                      </Badge>
+                      {a.chat_outcome && (
+                        <Badge
+                          variant="outline"
+                          className="text-muted-foreground"
+                          title={a.chat_outcome === "no_chat" ? "The member said this chat never happened" : "Cleared by eboard: no score expected"}
+                        >
+                          {a.chat_outcome === "no_chat" ? "didn't happen" : "cleared"}
+                        </Badge>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1.5 flex-wrap">

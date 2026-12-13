@@ -14,8 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.models.membership import Membership
 from app.models.recruitment import CoffeeChatApplicant, CoffeeChatEvaluation, RecruitmentCycle
-from app.models.user import User
-from app.modules.ops.deps import get_current_user
+from app.models.user import User, UserRole
+from app.modules.ops.deps import get_current_user, require_role
 
 router = APIRouter(prefix="/my-coffee-chats", tags=["recruitment"])
 
@@ -43,7 +43,12 @@ class MyCoffeeChat(BaseModel):
     cycle_name: str
     pairing_status: str
     sent_at: datetime | None
+    chat_outcome: str | None
     evaluation: MyEvaluation | None
+
+
+class ChatOutcome(BaseModel):
+    happened: bool
 
 
 class EvaluationSubmit(BaseModel):
@@ -75,6 +80,46 @@ def _to_eval(e: CoffeeChatEvaluation) -> MyEvaluation:
     )
 
 
+async def find_evaluations(
+    db: AsyncSession, pairs: list[tuple[CoffeeChatApplicant, str]]
+) -> dict[uuid.UUID, CoffeeChatEvaluation]:
+    """For (applicant, paired member's name) pairs, the paired member's evaluation of
+    each applicant if there is one: written in ops, or submitted through the old
+    Google Form (matched by applicant email + member name, as the form identified people)."""
+    if not pairs:
+        return {}
+    cycle_ids = {a.cycle_id for a, _ in pairs}
+    ops = (
+        await db.execute(
+            select(CoffeeChatEvaluation).where(
+                CoffeeChatEvaluation.cycle_id.in_(cycle_ids),
+                CoffeeChatEvaluation.applicant_id.in_([a.id for a, _ in pairs]),
+            )
+        )
+    ).scalars().all()
+    form = (
+        await db.execute(
+            select(CoffeeChatEvaluation).where(
+                CoffeeChatEvaluation.cycle_id.in_(cycle_ids),
+                CoffeeChatEvaluation.source == "form",
+                func.lower(CoffeeChatEvaluation.applicant_email).in_({a.email.lower() for a, _ in pairs}),
+            )
+        )
+    ).scalars().all()
+    by_ops = {(e.applicant_id, e.evaluator_membership_id): e for e in ops}
+    by_form = {
+        (e.cycle_id, e.applicant_email.lower(), (e.member_name or "").strip().lower()): e for e in form
+    }
+    found: dict[uuid.UUID, CoffeeChatEvaluation] = {}
+    for a, member_name in pairs:
+        e = by_ops.get((a.id, a.paired_membership_id)) or by_form.get(
+            (a.cycle_id, a.email.lower(), (member_name or "").strip().lower())
+        )
+        if e:
+            found[a.id] = e
+    return found
+
+
 @router.get("", response_model=list[MyCoffeeChat])
 async def list_my_coffee_chats(
     current_user: User = Depends(get_current_user),
@@ -99,45 +144,30 @@ async def list_my_coffee_chats(
     if not rows:
         return []
 
-    applicant_ids = [a.id for a, _ in rows]
-    emails = {a.email.lower() for a, _ in rows}
-    cycle_ids = {a.cycle_id for a, _ in rows}
-    # My evaluations: written here, or submitted through the old Google Form
-    # (matched by applicant email + my name, the way the form identified people).
-    evals = (
-        await db.execute(
-            select(CoffeeChatEvaluation).where(
-                CoffeeChatEvaluation.cycle_id.in_(cycle_ids),
-                (
-                    CoffeeChatEvaluation.applicant_id.in_(applicant_ids)
-                    & CoffeeChatEvaluation.evaluator_membership_id.in_(membership_ids)
-                )
-                | (
-                    (CoffeeChatEvaluation.source == "form")
-                    & func.lower(CoffeeChatEvaluation.applicant_email).in_(emails)
-                    & (func.lower(func.trim(CoffeeChatEvaluation.member_name)) == current_user.name.strip().lower())
-                ),
-            )
-        )
-    ).scalars().all()
-    by_applicant = {e.applicant_id: e for e in evals if e.applicant_id}
-    by_form = {(e.cycle_id, e.applicant_email.lower()): e for e in evals if e.source == "form"}
+    found = await find_evaluations(db, [(a, current_user.name) for a, _ in rows])
 
     out = []
     for a, cycle_name in rows:
-        e = by_applicant.get(a.id) or by_form.get((a.cycle_id, a.email.lower()))
+        if a.chat_outcome == "cleared" and a.id not in found:
+            continue  # eboard cleared it; nothing left to do
+        e = found.get(a.id)
         out.append(
             MyCoffeeChat(
                 applicant_id=a.id, name=a.name, email=a.email, major=a.major, grad_date=a.grad_date,
                 fields_of_interest=a.fields_of_interest, cycle_id=a.cycle_id, cycle_name=cycle_name,
-                pairing_status=a.pairing_status, sent_at=a.sent_at,
+                pairing_status=a.pairing_status, sent_at=a.sent_at, chat_outcome=a.chat_outcome,
                 evaluation=_to_eval(e) if e else None,
             )
         )
-    # Still to do (oldest intro first), then done (most recently scored first).
-    pending = sorted((c for c in out if c.evaluation is None), key=lambda c: (c.sent_at is None, c.sent_at or datetime.min))
+    # Still to do (oldest intro first), then done (most recently scored first),
+    # then the ones that never happened.
+    pending = sorted(
+        (c for c in out if c.evaluation is None and c.chat_outcome is None),
+        key=lambda c: (c.sent_at is None, c.sent_at or datetime.min),
+    )
     done = sorted((c for c in out if c.evaluation), key=lambda c: c.evaluation.updated_at, reverse=True)
-    return pending + done
+    skipped = [c for c in out if c.evaluation is None and c.chat_outcome is not None]
+    return pending + done + skipped
 
 
 @router.put("/{applicant_id}/evaluation", response_model=MyEvaluation)
@@ -148,15 +178,7 @@ async def submit_evaluation(
     db: AsyncSession = Depends(get_db),
 ):
     """Score a chat I was paired on. Submitting again updates my evaluation."""
-    membership_ids = await _my_membership_ids(db, current_user)
-    applicant = await db.get(CoffeeChatApplicant, applicant_id)
-    if (
-        applicant is None
-        or applicant.is_deleted
-        or applicant.paired_membership_id not in membership_ids
-        or applicant.pairing_status not in ASSIGNED
-    ):
-        raise HTTPException(status_code=404, detail="That coffee chat isn't assigned to you.")
+    applicant = await _my_assigned(db, current_user, applicant_id)
 
     evaluation = (
         await db.execute(
@@ -182,6 +204,77 @@ async def submit_evaluation(
     evaluation.score = body.score
     evaluation.comments = body.comments
     evaluation.chat_date = (body.chat_date or "").strip() or None
+    applicant.chat_outcome = None  # scored, so it did happen
     await db.commit()
     await db.refresh(evaluation)
     return _to_eval(evaluation)
+
+
+async def _my_assigned(db: AsyncSession, user: User, applicant_id: uuid.UUID) -> CoffeeChatApplicant:
+    membership_ids = await _my_membership_ids(db, user)
+    applicant = await db.get(CoffeeChatApplicant, applicant_id)
+    if (
+        applicant is None
+        or applicant.is_deleted
+        or applicant.paired_membership_id not in membership_ids
+        or applicant.pairing_status not in ASSIGNED
+    ):
+        raise HTTPException(status_code=404, detail="That coffee chat isn't assigned to you.")
+    return applicant
+
+
+@router.put("/{applicant_id}/outcome", status_code=204)
+async def set_outcome(
+    applicant_id: uuid.UUID,
+    body: ChatOutcome,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Mark a chat as never having happened (nothing to score), or undo that."""
+    applicant = await _my_assigned(db, current_user, applicant_id)
+    if not body.happened:
+        found = await find_evaluations(db, [(applicant, current_user.name)])
+        if applicant.id in found:
+            raise HTTPException(status_code=409, detail="You've already scored this chat.")
+    applicant.chat_outcome = None if body.happened else "no_chat"
+    await db.commit()
+
+
+class ClearPendingResult(BaseModel):
+    chats: int
+    members: int
+
+
+@router.post("/cycles/{cycle_id}/clear-pending", response_model=ClearPendingResult)
+async def clear_pending(
+    cycle_id: uuid.UUID,
+    dry_run: bool = False,
+    _: User = Depends(require_role(UserRole.eboard)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Eboard: clear every chat in this cycle that's still waiting to be scored, so
+    nobody has anything pending. Scored chats are untouched; applicants and their
+    pairings stay. With dry_run, only reports how many would be cleared."""
+    cycle = await db.get(RecruitmentCycle, cycle_id)
+    if cycle is None:
+        raise HTTPException(status_code=404, detail="Cycle not found")
+    rows = (
+        await db.execute(
+            select(CoffeeChatApplicant, User.name)
+            .join(Membership, Membership.id == CoffeeChatApplicant.paired_membership_id)
+            .join(User, User.id == Membership.user_id)
+            .where(
+                CoffeeChatApplicant.cycle_id == cycle_id,
+                CoffeeChatApplicant.pairing_status.in_(ASSIGNED),
+                CoffeeChatApplicant.is_deleted.is_(False),
+                CoffeeChatApplicant.chat_outcome.is_(None),
+            )
+        )
+    ).all()
+    found = await find_evaluations(db, [(a, name) for a, name in rows])
+    pending = [a for a, _ in rows if a.id not in found]
+    if not dry_run:
+        for a in pending:
+            a.chat_outcome = "cleared"
+        await db.commit()
+    return ClearPendingResult(chats=len(pending), members=len({a.paired_membership_id for a in pending}))
