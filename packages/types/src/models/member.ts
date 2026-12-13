@@ -25,6 +25,9 @@ export interface Membership {
   display_order: number;
   is_active: boolean;
   website_role: string | null;
+  /** Studying abroad (set by eboard). Shown in the "Abroad" section. */
+  is_abroad: boolean;
+  abroad_location: string | null;
 }
 
 export interface MemberPublic {

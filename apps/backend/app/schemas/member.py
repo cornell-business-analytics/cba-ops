@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, Field
 
 from app.core.config import settings
 
@@ -72,6 +72,8 @@ class MembershipPublic(BaseModel):
     display_order: int
     is_active: bool
     website_role: str | None
+    is_abroad: bool = False
+    abroad_location: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -117,6 +119,11 @@ class MembershipUpdate(BaseModel):
     display_order: int | None = None
     is_active: bool | None = None
     website_role: str | None = None
+
+
+class AbroadUpdate(BaseModel):
+    is_abroad: bool
+    abroad_location: str | None = Field(default=None, max_length=120)
 
 
 class MembershipDetail(MembershipPublic):

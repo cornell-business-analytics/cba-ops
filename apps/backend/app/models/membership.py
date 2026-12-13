@@ -40,10 +40,15 @@ class Membership(UUIDMixin, TimestampMixin, Base):
     display_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     # Website display — overrides user.role for grouping on the public team page
-    # Values: "eboard" | "director" | "pm" | "analyst" | "hidden" | None (falls back to user.role)
+    # Values: "eboard" | "director" | "pm" | "analyst" | "hidden" | None (falls back to user.role).
+    # Abroad is the separate is_abroad flag below, not a website_role.
     website_role: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     professional_is_interests: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    # Studying abroad this semester. Set by eboard only (PATCH /members/{id}/abroad).
+    is_abroad: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    abroad_location: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
     # Private fields
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
