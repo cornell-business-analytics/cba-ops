@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Building2, CheckCircle2, Download, ExternalLink, FileSpreadsheet, Globe2, GraduationCap, Linkedin, Mail, MapPin, Plus, Search, Upload, X } from "lucide-react";
+import { Building2, Download, ExternalLink, Globe2, GraduationCap, Linkedin, Mail, MapPin, Plus, Search, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { placeLocation, US_STATES } from "@/lib/us-location";
 import { toast } from "sonner";
@@ -124,7 +124,6 @@ export default function AlumniPage() {
   const [place, setPlace] = useState<string | null>(null); // a US state code, "abroad", or "unknown"
   const [selected, setSelected] = useState<Alumnus | null>(null);
   const [graduateOpen, setGraduateOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
 
   const { data: alumni = [], isLoading } = useQuery<Alumnus[]>({
     queryKey: ["alumni"],
@@ -212,14 +211,9 @@ export default function AlumniPage() {
             <Download className="h-3.5 w-3.5 mr-1.5" /> Export
           </Button>
           {isEboard && (
-            <>
-              <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
-                <Upload className="h-3.5 w-3.5 mr-1.5" /> Import CSV
-              </Button>
-              <Button size="sm" onClick={() => setGraduateOpen(true)}>
-                <GraduationCap className="h-3.5 w-3.5 mr-1.5" /> Graduate a class
-              </Button>
-            </>
+            <Button size="sm" onClick={() => setGraduateOpen(true)}>
+              <GraduationCap className="h-3.5 w-3.5 mr-1.5" /> Graduate a class
+            </Button>
           )}
         </div>
       </div>
@@ -389,7 +383,7 @@ export default function AlumniPage() {
             <p className="text-sm font-medium">{alumni.length === 0 ? "No alumni yet" : "No one matches these filters"}</p>
             {alumni.length === 0 && isEboard && (
               <p className="max-w-sm text-xs text-muted-foreground">
-                Graduate a class, use “Move to alumni” on a member&apos;s profile, or import an existing spreadsheet.
+                Graduate a class, or use “Move to alumni” on a member&apos;s profile.
               </p>
             )}
           </div>
@@ -505,7 +499,6 @@ export default function AlumniPage() {
         />
       )}
       {graduateOpen && <GraduateDialog onClose={() => setGraduateOpen(false)} />}
-      {importOpen && <ImportDialog onClose={() => setImportOpen(false)} />}
     </div>
   );
 }
@@ -825,188 +818,6 @@ function GraduateDialog({ onClose }: { onClose: () => void }) {
           <Button disabled={picked.size === 0} loading={graduate.isPending} onClick={() => graduate.mutate()}>
             Move {picked.size} to alumni
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-type PreviewRow = Omit<Alumnus, "id" | "user_id" | "membership_id" | "headshot_url" | "graduated_at" | "responded_at" |
-  "invite_sent_at" | "invite_error" | "work_updated_at" | "linkedin_checked_at" | "past_jobs"> & {
-  past_jobs: { company: string | null; title: string | null }[];
-  duplicate_of: string | null;
-  duplicate_name: string | null;
-};
-
-const IMPORT_FIELDS = [
-  "name", "cornell_email", "personal_email", "grad_year", "last_role_title", "major",
-  "current_company", "current_title", "current_industry", "location", "linkedin_url", "notes", "past_jobs",
-] as const;
-
-function ImportDialog({ onClose }: { onClose: () => void }) {
-  const api = useApi();
-  const qc = useQueryClient();
-  const [file, setFile] = useState<{ name: string; text: string } | null>(null);
-  const [preview, setPreview] = useState<{ rows: PreviewRow[]; warnings: string[] } | null>(null);
-  const [picked, setPicked] = useState<Set<number>>(new Set());
-
-  const read = useMutation({
-    meta: { inlineError: true },
-    mutationFn: (csv_text: string) =>
-      api.post<{ rows: PreviewRow[]; warnings: string[] }>("/ops/v1/alumni/import/preview", { csv_text }),
-    onSuccess: (data) => {
-      setPreview(data);
-      setPicked(new Set(data.rows.flatMap((r, i) => (r.duplicate_of ? [] : [i]))));
-    },
-  });
-  const save = useMutation({
-    meta: { inlineError: true },
-    mutationFn: () =>
-      api.post<Alumnus[]>("/ops/v1/alumni/import", {
-        rows: [...picked].sort((a, b) => a - b).map((i) =>
-          Object.fromEntries(IMPORT_FIELDS.map((f) => [f, preview!.rows[i][f]])),
-        ),
-      }),
-    onSuccess: async (created) => {
-      toast.success(`Added ${created.length} alumni`);
-      await qc.invalidateQueries({ queryKey: ["alumni"] });
-      onClose();
-    },
-  });
-
-  async function onFile(f: File | undefined) {
-    if (!f) return;
-    if (f.size > 400_000) {
-      toast.error("That file is over 400 KB. Split it into smaller CSVs.");
-      return;
-    }
-    const text = await f.text();
-    setFile({ name: f.name, text });
-    setPreview(null);
-    read.mutate(text);
-  }
-
-  const toggle = (i: number) => {
-    const next = new Set(picked);
-    if (next.has(i)) next.delete(i);
-    else next.add(i);
-    setPicked(next);
-  };
-  const dupes = preview?.rows.filter((r) => r.duplicate_of).length ?? 0;
-  const error = (read.error ?? save.error) as Error | null;
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && !read.isPending && !save.isPending && onClose()}>
-      <DialogContent className={preview ? "max-w-4xl" : "max-w-lg"}>
-        <DialogHeader>
-          <DialogTitle>Import alumni from a spreadsheet</DialogTitle>
-          <p className="text-xs text-muted-foreground">
-            Any CSV works, whatever the columns are called. Claude reads it and pulls out each person; you
-            review everything before it&apos;s saved. Nobody is emailed.
-          </p>
-        </DialogHeader>
-
-        {!preview && (
-          <label
-            className={`flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors hover:bg-muted/40 ${
-              read.isPending ? "pointer-events-none opacity-80" : ""
-            }`}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); onFile(e.dataTransfer.files[0]); }}
-          >
-            <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-            {read.isPending ? (
-              <>
-                <span className="h-6 w-6 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground" />
-                <p className="text-sm font-medium">Claude is reading {file?.name}…</p>
-                <p className="text-xs text-muted-foreground">This can take up to a minute for big sheets.</p>
-              </>
-            ) : (
-              <>
-                <FileSpreadsheet className="h-8 w-8 text-muted-foreground" />
-                <p className="text-sm font-medium">{file ? `Try again with ${file.name}, or pick another file` : "Drop a CSV here or click to choose"}</p>
-                <p className="text-xs text-muted-foreground">Export from Google Sheets or Excel as .csv · up to 400 KB</p>
-              </>
-            )}
-          </label>
-        )}
-
-        {error && <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">{error.message}</p>}
-
-        {preview && (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-              <span className="font-medium">{file?.name}</span>
-              <span className="text-muted-foreground">{preview.rows.length} people found</span>
-              {dupes > 0 && <span className="text-amber-700">{dupes} already in Alumni (unticked)</span>}
-              <button className="ml-auto text-muted-foreground underline" onClick={() => { setPreview(null); setFile(null); }}>
-                Use a different file
-              </button>
-            </div>
-            {preview.warnings.length > 0 && (
-              <ul className="space-y-0.5 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                {preview.warnings.map((w, i) => (
-                  <li key={i} className="flex gap-1.5"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {w}</li>
-                ))}
-              </ul>
-            )}
-            <div className="max-h-[50vh] overflow-auto rounded-md border">
-              <table className="w-full text-xs">
-                <thead className="sticky top-0 bg-muted/80 backdrop-blur">
-                  <tr className="text-left text-muted-foreground">
-                    <th className="w-8 px-3 py-2">
-                      <input
-                        type="checkbox"
-                        checked={picked.size === preview.rows.length}
-                        onChange={(e) => setPicked(new Set(e.target.checked ? preview.rows.map((_, i) => i) : []))}
-                      />
-                    </th>
-                    <th className="px-3 py-2 font-medium">Name</th>
-                    <th className="px-3 py-2 font-medium">Class</th>
-                    <th className="px-3 py-2 font-medium">Emails</th>
-                    <th className="px-3 py-2 font-medium">Works at</th>
-                    <th className="px-3 py-2 font-medium">Industry</th>
-                    <th className="px-3 py-2 font-medium">Location</th>
-                    <th className="px-3 py-2 font-medium">Past companies</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {preview.rows.map((r, i) => (
-                    <tr key={i} className={`cursor-pointer hover:bg-muted/30 ${picked.has(i) ? "" : "opacity-50"}`} onClick={() => toggle(i)}>
-                      <td className="px-3 py-2"><input type="checkbox" checked={picked.has(i)} readOnly /></td>
-                      <td className="px-3 py-2 font-medium">
-                        {r.name}
-                        {r.duplicate_of && (
-                          <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-normal text-amber-800">
-                            already added
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 tabular-nums">{r.grad_year ?? "—"}</td>
-                      <td className="px-3 py-2 text-muted-foreground">
-                        {[r.personal_email, r.cornell_email].filter(Boolean).join(", ") || "—"}
-                      </td>
-                      <td className="px-3 py-2">{job(r) || <span className="text-muted-foreground">—</span>}</td>
-                      <td className="px-3 py-2 text-muted-foreground">{r.current_industry ?? "—"}</td>
-                      <td className="px-3 py-2 text-muted-foreground">{r.location ?? "—"}</td>
-                      <td className="px-3 py-2 text-muted-foreground">
-                        {r.past_jobs.map((j) => j.company ?? j.title).filter(Boolean).join(", ") || "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={read.isPending || save.isPending}>Cancel</Button>
-          {preview && (
-            <Button disabled={picked.size === 0} loading={save.isPending} onClick={() => save.mutate()}>
-              Add {picked.size} to alumni
-            </Button>
-          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
