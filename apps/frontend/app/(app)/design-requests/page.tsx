@@ -11,6 +11,9 @@ import { redirect } from "next/navigation";
 import { Sparkles, Trash2 } from "lucide-react";
 import type { DesignRequest } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { Page } from "@/components/layout/Page";
 
 const TERMINAL_STATUSES = new Set(["merged", "rejected", "discarded"]);
 const DELETABLE_STATUSES = new Set(["merged", "rejected", "discarded", "agent_failed", "dispatch_failed"]);
@@ -65,21 +68,22 @@ export default function DesignRequestsPage() {
   const visible = hideCompleted ? requests.filter((r) => !TERMINAL_STATUSES.has(r.status)) : requests;
 
   return (
-    <div className="p-6 max-w-4xl space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold">Design Requests</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Requests you&apos;ve submitted or approved.</p>
-      </div>
+    <Page width="narrow">
+      <PageHeader
+        title="Design Requests"
+        description="Ask for a change to the public website. Once a director approves it, an agent makes the change and opens a PR."
+      />
 
       <RequestForm />
 
       {isLoading ? (
-        <SkeletonRows rows={4} className="rounded-lg border bg-card" />
+        <SkeletonRows rows={4} className="rounded-xl border bg-card shadow-surface" />
       ) : requests.length === 0 ? (
-        <div className="rounded-lg border bg-card p-12 text-center">
-          <Sparkles className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground">No design requests yet.</p>
-        </div>
+        <EmptyState
+          icon={Sparkles}
+          title="No design requests yet"
+          description="Describe a change above and it will show up here while it's reviewed and built."
+        />
       ) : (
         <div className="space-y-3">
           {completedCount > 0 && (
@@ -96,12 +100,12 @@ export default function DesignRequestsPage() {
           )}
 
           {visible.length === 0 ? (
-            <div className="rounded-lg border bg-card p-8 text-center">
+            <div className="rounded-xl border bg-card shadow-surface p-8 text-center">
               <p className="text-sm text-muted-foreground">No active requests.</p>
             </div>
           ) : (
             visible.map((req) => (
-              <div key={req.id} className="rounded-lg border bg-card overflow-hidden">
+              <div key={req.id} className="rounded-xl border bg-card shadow-surface overflow-hidden">
                 <div className="flex items-start justify-between gap-3 px-4 py-3 border-b bg-muted/20">
                   <p className="text-sm leading-relaxed">{req.description}</p>
                   <div className="flex shrink-0 items-start gap-2">
@@ -129,6 +133,6 @@ export default function DesignRequestsPage() {
           )}
         </div>
       )}
-    </div>
+    </Page>
   );
 }

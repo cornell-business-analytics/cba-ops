@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
 import { useAppSession } from "@/hooks/session-context";
+import { Page } from "@/components/layout/Page";
 
 interface MyEvaluation {
   score: number | null;
@@ -65,9 +66,9 @@ export default function MyCoffeeChatsPage() {
   ).sort((a, b) => Number(b.active) - Number(a.active) || b.created.localeCompare(a.created));
 
   return (
-    <div className="p-6 space-y-6 max-w-4xl">
+    <Page>
       <div>
-        <h1 className="text-xl font-semibold">My Coffee Chats</h1>
+        <h1 className="font-display text-2xl font-semibold tracking-tight">My Coffee Chats</h1>
         <p className="text-sm text-muted-foreground">
           Applicants you&apos;ve been paired with. After each chat, give a score and a few sentences. Only
           recruitment leads see what you write.
@@ -77,7 +78,7 @@ export default function MyCoffeeChatsPage() {
       {isLoading ? (
         <SkeletonRows />
       ) : chats.length === 0 ? (
-        <div className="rounded-lg border bg-card px-6 py-14 text-center">
+        <div className="rounded-xl border bg-card shadow-surface px-6 py-14 text-center">
           <Coffee className="mx-auto h-8 w-8 text-muted-foreground/50" />
           <p className="mt-2 text-sm font-medium">No coffee chats assigned to you yet</p>
           <p className="text-xs text-muted-foreground">When recruitment pairs you with an applicant, they&apos;ll show up here.</p>
@@ -87,7 +88,7 @@ export default function MyCoffeeChatsPage() {
           {cycles.map((cy) => <CycleSection key={cy.id} cycle={cy} />)}
         </div>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -103,7 +104,7 @@ function CycleSection({
   const [open, setOpen] = useState(cycle.active);
 
   return (
-    <section className="rounded-lg border bg-card">
+    <section className="rounded-xl border bg-card shadow-surface">
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -128,7 +129,7 @@ function CycleSection({
             <div className="space-y-3">
               <h3 className="text-sm font-semibold">To score</h3>
               {pending.length === 0 ? (
-                <p className="flex items-center gap-1.5 rounded-lg border bg-card px-4 py-3 text-sm text-muted-foreground">
+                <p className="flex items-center gap-1.5 rounded-xl border bg-card shadow-surface px-4 py-3 text-sm text-muted-foreground">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" /> All caught up. Thanks!
                 </p>
               ) : (
@@ -196,7 +197,7 @@ function ChatCard({ chat }: { chat: MyCoffeeChat }) {
   const details = [chat.major, chat.grad_date && `Class of ${chat.grad_date}`].filter(Boolean).join(" · ");
 
   return (
-    <div className="rounded-lg border bg-card">
+    <div className="rounded-xl border bg-card shadow-surface">
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
           <p className="font-medium">{chat.name}</p>
@@ -308,7 +309,7 @@ function SkippedRow({ chat }: { chat: MyCoffeeChat }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["my-coffee-chats"] }),
   });
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border bg-card px-4 py-2.5 text-sm">
+    <div className="flex items-center justify-between gap-3 rounded-xl border bg-card shadow-surface px-4 py-2.5 text-sm">
       <div className="min-w-0">
         <span className="font-medium">{chat.name}</span>
         <span className="ml-2 text-xs text-muted-foreground">

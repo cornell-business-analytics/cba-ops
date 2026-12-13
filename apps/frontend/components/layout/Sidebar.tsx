@@ -1,43 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { useQuery } from "@tanstack/react-query";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
-  BarChart3,
-  CalendarDays,
   Check,
   ChevronsUpDown,
-  ClipboardList,
-  Coffee,
   ExternalLink,
-  GraduationCap,
-  LayoutDashboard,
   LogOut,
-  MessageSquareText,
   Monitor,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  ShieldCheck,
   Sun,
-  UserSearch,
-  Users,
-  Wand2,
   type LucideIcon,
 } from "lucide-react";
-import { useApi } from "@/hooks/use-api";
 import { useAppSession } from "@/hooks/session-context";
+import { openCommandMenu, useNavSections, type NavItem } from "./nav";
 import { useTheme, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-
-type NavItem = { href: string; label: string; icon: LucideIcon; badge?: number };
-type NavSection = { id: string; label: string; items: NavItem[] };
 
 const COLLAPSED_KEY = "cba-sidebar-collapsed";
 const ROLE_LABEL: Record<string, string> = {
@@ -52,60 +37,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const session = useAppSession();
   const role = session?.role ?? "member";
-  const isEboard = role === "eboard";
-  const isLead = role === "director" || role === "recruitment" || role === "eboard";
-
-  // Coffee chats assigned to me that I haven't scored yet.
-  const api = useApi();
-  const { data: myChats } = useQuery<{ evaluation: unknown; chat_outcome: string | null; cycle_active: boolean }[]>({
-    queryKey: ["my-coffee-chats"],
-    queryFn: () => api.get("/ops/v1/my-coffee-chats"),
-    enabled: !!session?.accessToken,
-    staleTime: 60_000,
-  });
-  const pendingChats = myChats?.filter((c) => c.cycle_active && !c.evaluation && !c.chat_outcome).length ?? 0;
-
-  const sections: NavSection[] = [
-    {
-      id: "main",
-      label: "Main",
-      items: [
-        { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-        { href: "/members", label: "Members", icon: Users },
-        { href: "/events", label: "Events", icon: CalendarDays },
-        { href: "/analytics", label: "Analytics", icon: BarChart3 },
-        { href: "/design-requests", label: "Design Requests", icon: Wand2 },
-      ],
-    },
-    {
-      id: "recruitment",
-      label: "Recruitment",
-      items: [
-        ...(isLead
-          ? [
-              { href: "/recruitment", label: "Recruitment", icon: UserSearch },
-              { href: "/recruitment/coffee-chats", label: "Coffee Chats", icon: Coffee },
-            ]
-          : []),
-        ...((myChats?.length ?? 0) > 0
-          ? [{ href: "/my-coffee-chats", label: "My Coffee Chats", icon: MessageSquareText, badge: pendingChats }]
-          : []),
-      ],
-    },
-    {
-      id: "admin",
-      label: "Admin",
-      items: [
-        ...(isLead
-          ? [
-              { href: "/members/edit-requests", label: "Edit Requests", icon: ClipboardList },
-              { href: "/alumni", label: "Alumni", icon: GraduationCap },
-            ]
-          : []),
-        ...(isEboard ? [{ href: "/members/access", label: "Access", icon: ShieldCheck }] : []),
-      ],
-    },
-  ].filter((s) => s.items.length > 0);
+  const sections = useNavSections();
 
   // The most specific match wins, so /recruitment/coffee-chats doesn't also light up /recruitment.
   const allHrefs = sections.flatMap((s) => s.items.map((i) => i.href));
@@ -129,35 +61,11 @@ export function Sidebar() {
     });
   };
 
-  const [query, setQuery] = useState("");
-  const searchRef = useRef<HTMLInputElement>(null);
-  const focusSearchAfterExpand = useRef(false);
+  // Show the shortcut for this keyboard; set after mount so server and client HTML match.
+  const [searchHint, setSearchHint] = useState("⌘K");
   useEffect(() => {
-    if (!collapsed && focusSearchAfterExpand.current) {
-      searchRef.current?.focus();
-      focusSearchAfterExpand.current = false;
-    }
-  }, [collapsed]);
-  // "/" jumps to the search box from anywhere that isn't already a text field.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
-      e.preventDefault();
-      if (collapsed) {
-        focusSearchAfterExpand.current = true;
-        toggle();
-      } else searchRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collapsed]);
-
-  const q = query.trim().toLowerCase();
-  const visible = sections
-    .map((s) => ({ ...s, items: s.items.filter((i) => i.label.toLowerCase().includes(q)) }))
-    .filter((s) => s.items.length > 0);
+    if (!/Mac|iPhone|iPad/.test(navigator.platform)) setSearchHint("Ctrl K");
+  }, []);
 
   return (
     <aside
@@ -192,44 +100,31 @@ export function Sidebar() {
         {collapsed ? (
           <button
             type="button"
-            aria-label="Search pages"
-            title="Search (/)"
-            onClick={() => {
-              focusSearchAfterExpand.current = true;
-              toggle();
-            }}
+            aria-label="Search"
+            title={`Search (${searchHint})`}
+            onClick={openCommandMenu}
             className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-sidebar-border text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
           >
             <Search className="h-4 w-4" />
           </button>
         ) : (
-          <label className="relative block">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-sidebar-foreground/50" />
-            <input
-              ref={searchRef}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  setQuery("");
-                  e.currentTarget.blur();
-                }
-              }}
-              placeholder="Search"
-              aria-label="Search pages"
-              className="h-9 w-full rounded-full border border-sidebar-border bg-sidebar-accent/40 pl-8 pr-8 text-sm text-sidebar-foreground placeholder:text-sidebar-foreground/45 outline-none transition-colors focus:border-sidebar-foreground/30 focus:bg-sidebar-accent/70 [&::-webkit-search-cancel-button]:hidden"
-            />
-            <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-sidebar-border px-1 text-[10px] text-sidebar-foreground/40">
-              /
+          <button
+            type="button"
+            onClick={openCommandMenu}
+            className="flex h-9 w-full items-center gap-2 rounded-full border border-sidebar-border bg-sidebar-accent/40 pl-3 pr-2 text-sm text-sidebar-foreground/50 transition-colors hover:border-sidebar-foreground/25 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground/70"
+          >
+            <Search className="h-3.5 w-3.5" />
+            <span className="flex-1 text-left">Search</span>
+            <kbd className="rounded border border-sidebar-border px-1 font-sans text-[10px] text-sidebar-foreground/45">
+              {searchHint}
             </kbd>
-          </label>
+          </button>
         )}
       </div>
 
       {/* Sections */}
       <nav className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden">
-        {visible.map((section) => (
+        {sections.map((section) => (
           <div key={section.id} className="flex flex-col gap-0.5">
             {collapsed ? (
               <div className="mx-auto mb-1 h-px w-6 bg-sidebar-border" aria-hidden />
@@ -243,7 +138,6 @@ export function Sidebar() {
             ))}
           </div>
         ))}
-        {visible.length === 0 && <p className="px-3 text-xs text-sidebar-foreground/50">No matching pages.</p>}
       </nav>
 
       <ProfileMenu

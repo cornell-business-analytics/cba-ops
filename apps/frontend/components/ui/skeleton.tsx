@@ -32,7 +32,7 @@ function SkeletonPage({ className }: { className?: string }) {
         </div>
       </div>
       {[0, 1].map((k) => (
-        <div key={k} className="rounded-lg border bg-card p-4 space-y-3">
+        <div key={k} className="rounded-xl border bg-card shadow-surface p-4 space-y-3">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-3.5 w-full" />
           <Skeleton className="h-3.5 w-5/6" />

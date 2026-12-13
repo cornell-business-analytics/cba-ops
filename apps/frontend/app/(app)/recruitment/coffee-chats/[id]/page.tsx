@@ -16,6 +16,7 @@ import { createApi } from "@/lib/api";
 import type { MembershipDetail } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { ClearPendingChats } from "@/components/recruitment/ClearPendingChats";
+import { Page } from "@/components/layout/Page";
 
 interface ColMap {
   name_col: string;
@@ -491,7 +492,7 @@ export default function CycleDetailPage() {
   const suggestionMap = new Map(autoPairPreview?.map(s => [s.applicant_id, s]) ?? []);
 
   return (
-    <div className="p-6 space-y-5 max-w-6xl">
+    <Page width="wide">
       {/* Header */}
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-3">
@@ -499,7 +500,7 @@ export default function CycleDetailPage() {
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div>
-            <h1 className="text-xl font-semibold">{cycle?.name ?? <span className="skeleton inline-block h-6 w-40 align-middle rounded-md" aria-hidden />}</h1>
+            <h1 className="font-display text-2xl font-semibold tracking-tight">{cycle?.name ?? <span className="skeleton inline-block h-6 w-40 align-middle rounded-md" aria-hidden />}</h1>
             <p className="text-sm text-muted-foreground">
               {applicants.length} applicants · {sentCount} sent · {unpairedCount} unpaired
             </p>
@@ -686,7 +687,7 @@ export default function CycleDetailPage() {
           </div>
         )}
 
-        <div className="rounded-lg border bg-card overflow-x-auto">
+        <div className="rounded-xl border bg-card shadow-surface overflow-x-auto">
         {isLoading ? (
           <SkeletonRows />
         ) : applicants.length === 0 ? (
@@ -859,7 +860,7 @@ export default function CycleDetailPage() {
               />
             </div>
           </div>
-          <div className="rounded-lg border bg-card overflow-x-auto">
+          <div className="rounded-xl border bg-card shadow-surface overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/50">
                 <tr>
@@ -958,7 +959,7 @@ export default function CycleDetailPage() {
               </p>
             </div>
           ) : (
-            <div className="rounded-lg border bg-card overflow-x-auto">
+            <div className="rounded-xl border bg-card shadow-surface overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50">
                   <tr>
@@ -1446,6 +1447,6 @@ export default function CycleDetailPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Page>
   );
 }

@@ -16,6 +16,7 @@ import { StatusBadge } from "@/components/recruitment/StatusBadge";
 import { createApi } from "@/lib/api";
 import type { CandidateStatus } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { Page } from "@/components/layout/Page";
 
 interface ApplicationCycle {
   id: string;
@@ -477,10 +478,10 @@ export default function RecruitmentPage() {
   }
 
   return (
-    <div className="p-6 space-y-5 max-w-6xl">
+    <Page width="wide">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Recruitment</h1>
+        <h1 className="font-display text-2xl font-semibold tracking-tight">Recruitment</h1>
         {canManage && (
           <Button size="sm" onClick={() => setNewCycleOpen(true)}>
             <Plus className="h-4 w-4 mr-1" /> New Cycle
@@ -493,14 +494,14 @@ export default function RecruitmentPage() {
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">Choose a cycle to open.</p>
           {cyclesLoading ? (
-            <SkeletonRows rows={4} className="rounded-lg border bg-card" />
+            <SkeletonRows rows={4} className="rounded-xl border bg-card shadow-surface" />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {sortedCycles.map((c) => (
                 <button
                   key={c.id}
                   onClick={() => selectCycle(c.id)}
-                  className="group flex items-center justify-between rounded-lg border bg-card px-4 py-4 text-left transition-colors hover:border-foreground/40 hover:bg-muted/30"
+                  className="group flex items-center justify-between rounded-xl border bg-card shadow-surface px-4 py-4 text-left transition-colors hover:border-foreground/40 hover:bg-muted/30"
                 >
                   <div>
                     <p className="font-medium">{c.name}</p>
@@ -603,7 +604,7 @@ export default function RecruitmentPage() {
 
           {/* Interview rounds */}
           {(session?.role === "director" || session?.role === "eboard") && (
-            <div className="rounded-lg border bg-card p-4 space-y-3">
+            <div className="rounded-xl border bg-card shadow-surface p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
                   <ClipboardList className="h-3.5 w-3.5" /> Interview Rounds
@@ -751,7 +752,7 @@ export default function RecruitmentPage() {
           </div>
 
           {/* Table */}
-          <div className="rounded-lg border bg-card overflow-hidden">
+          <div className="rounded-xl border bg-card shadow-surface overflow-hidden">
             {candidatesLoading ? (
               <SkeletonRows />
             ) : filtered.length === 0 ? (
@@ -1227,7 +1228,7 @@ export default function RecruitmentPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Page>
   );
 }
 

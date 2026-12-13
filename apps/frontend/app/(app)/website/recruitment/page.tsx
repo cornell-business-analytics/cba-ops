@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createApi } from "@/lib/api";
 import type { RecruitmentStep } from "@cba/types";
+import { Page } from "@/components/layout/Page";
 
 type FormValues = { steps: RecruitmentStep[] };
 
@@ -57,9 +58,9 @@ export default function RecruitmentStepsPage() {
   });
 
   return (
-    <div className="p-6 max-w-2xl space-y-10">
+    <Page width="narrow" className="space-y-10">
       <div>
-        <h1 className="text-xl font-semibold">Recruitment Settings</h1>
+        <h1 className="font-display text-2xl font-semibold tracking-tight">Recruitment Settings</h1>
         <p className="text-sm text-muted-foreground">
           Configure the public recruitment page.
         </p>
@@ -103,7 +104,7 @@ export default function RecruitmentStepsPage() {
         <form onSubmit={handleSubmit((d) => save.mutate(d))} className="space-y-4">
           <ol className="space-y-3">
             {fields.map((field, i) => (
-              <li key={field.id} className="flex gap-3 items-start rounded-lg border bg-card p-4">
+              <li key={field.id} className="flex gap-3 items-start rounded-xl border bg-card shadow-surface p-4">
                 <div className="flex-1 space-y-2">
                   <div className="flex gap-2">
                     <div className="space-y-1 w-20 flex-shrink-0">
@@ -164,6 +165,6 @@ export default function RecruitmentStepsPage() {
           </div>
         </form>
       </div>
-    </div>
+    </Page>
   );
 }

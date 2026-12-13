@@ -10,30 +10,54 @@ export default async function LoginPage({
   const isExpired = error === "SessionExpired";
 
   return (
-    <div className="flex min-h-screen">
-      {/* Left panel — brand */}
-      <div className="hidden lg:flex lg:w-[45%] flex-col justify-between bg-[#0f2d1a] px-12 py-12 text-white">
-        <div className="flex items-center gap-3">
+    <div className="flex min-h-screen bg-background">
+      {/* Left panel: brand */}
+      <div className="relative hidden overflow-hidden bg-[#0d2416] text-white lg:flex lg:w-[46%] lg:flex-col lg:justify-between lg:p-12">
+        {/* Dot grid + glow, drawn in CSS so nothing extra loads. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-[0.35]"
+          style={{
+            backgroundImage: "radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px)",
+            backgroundSize: "22px 22px",
+            maskImage: "radial-gradient(ellipse at 30% 40%, black 20%, transparent 75%)",
+          }}
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -left-32 top-1/3 h-[420px] w-[420px] rounded-full bg-[#2f9e57]/25 blur-3xl"
+        />
+
+        <div className="relative flex items-center gap-3">
           <Image src="/logo.png" alt="CBA logo" width={32} height={32} className="shrink-0" priority />
-          <span className="text-sm font-semibold tracking-wide">Cornell Business Analytics</span>
+          <span className="font-display text-sm font-semibold tracking-wide">Cornell Business Analytics</span>
         </div>
 
-        <div />
+        <div className="relative max-w-md space-y-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7cc898]">CBA Ops</p>
+          <h2 className="font-display text-4xl font-semibold leading-[1.1] tracking-tight">
+            Run the club from one place.
+          </h2>
+          <p className="text-[15px] leading-relaxed text-white/60">
+            Members, events, recruitment, coffee chats and alumni, all in one internal tool.
+          </p>
+        </div>
 
-        <p className="text-xs text-white/25">Cornell Business Analytics</p>
+        <p className="relative text-xs text-white/35">For CBA members only. Sign in with your Cornell account.</p>
       </div>
 
-      {/* Right panel — sign-in */}
-      <div className="flex flex-1 items-center justify-center bg-background px-6">
+      {/* Right panel: sign-in */}
+      <div className="flex flex-1 items-center justify-center px-6">
         <div className="w-full max-w-sm space-y-8">
           {/* Mobile-only logo */}
           <div className="flex items-center justify-center gap-2 lg:hidden">
             <Image src="/logo.png" alt="CBA logo" width={28} height={28} priority />
-            <span className="text-sm font-semibold">Cornell Business Analytics</span>
+            <span className="font-display text-sm font-semibold">Cornell Business Analytics</span>
           </div>
 
           <div className="space-y-1.5">
-            <h1 className="text-xl font-semibold">Welcome back</h1>
+            <h1 className="font-display text-2xl font-semibold tracking-tight">Welcome back</h1>
+            <p className="text-sm text-muted-foreground">Sign in with your @cornell.edu Google account.</p>
           </div>
 
           {isExpired && (
@@ -50,7 +74,7 @@ export default async function LoginPage({
           >
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-3 rounded-md border border-input bg-background px-4 py-2.5 text-sm font-medium shadow-sm transition-colors hover:bg-muted"
+              className="flex h-11 w-full items-center justify-center gap-3 rounded-lg border border-input bg-card px-4 text-sm font-medium shadow-surface transition-[background-color,border-color,box-shadow] hover:border-foreground/20 hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/20 active:scale-[0.99]"
             >
               <svg className="h-4 w-4" viewBox="0 0 24 24">
                 <path
@@ -73,6 +97,10 @@ export default async function LoginPage({
               Sign in with Cornell Google
             </button>
           </form>
+
+          <p className="text-center text-xs text-muted-foreground">
+            Can&apos;t sign in? Ask an e-board member to add your email.
+          </p>
         </div>
       </div>
     </div>

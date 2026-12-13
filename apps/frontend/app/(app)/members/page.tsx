@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { createApi } from "@/lib/api";
 import type { MembershipDetail, Cohort } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { Page } from "@/components/layout/Page";
 
 interface MemberCreate {
   email: string;
@@ -263,10 +264,10 @@ export default function MembersPage() {
   );
 
   return (
-    <div className="p-6 space-y-4">
+    <Page width="wide">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Members</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">Members</h1>
           <p className="text-sm text-muted-foreground">
             {members.filter((m) => m.is_active && !m.is_abroad).length} active
             {members.some((m) => m.is_active && m.is_abroad) && (
@@ -337,7 +338,7 @@ export default function MembersPage() {
         </div>
       </div>
 
-      <div className="rounded-lg border bg-card overflow-hidden">
+      <div className="rounded-xl border bg-card shadow-surface overflow-hidden">
         {isLoading ? (
           <SkeletonRows />
         ) : (
@@ -352,7 +353,7 @@ export default function MembersPage() {
             <h2 className="text-sm font-semibold">Abroad</h2>
             <span className="text-xs text-muted-foreground">{abroad.length}</span>
           </div>
-          <div className="rounded-lg border bg-card overflow-hidden">{renderTable(abroad, true)}</div>
+          <div className="rounded-xl border bg-card shadow-surface overflow-hidden">{renderTable(abroad, true)}</div>
         </section>
       )}
 
@@ -367,7 +368,7 @@ export default function MembersPage() {
               <Link href="/alumni" className="underline hover:text-foreground">Graduates are in Alumni</Link>.
             </span>
           </div>
-          <div className="rounded-lg border bg-card overflow-hidden opacity-80">{renderTable(inactive)}</div>
+          <div className="rounded-xl border bg-card shadow-surface overflow-hidden opacity-80">{renderTable(inactive)}</div>
         </section>
       )}
 
@@ -492,6 +493,6 @@ export default function MembersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Page>
   );
 }

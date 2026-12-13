@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useApi } from "@/hooks/use-api";
 import { useAppSession } from "@/hooks/session-context";
 import type { Alumnus, MembershipDetail } from "@cba/types";
+import { Page } from "@/components/layout/Page";
 
 // The map ships its own US outline data (~100 KB), so load it only when shown.
 const AlumniMap = dynamic(() => import("@/components/alumni/AlumniMap"), {
@@ -197,11 +198,11 @@ export default function AlumniPage() {
   }
 
   return (
-    <div className="p-6 space-y-5">
+    <Page width="wide">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Alumni</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">Alumni</h1>
           <p className="text-sm text-muted-foreground">
             Where CBA alumni are now and how to reach them. Internal only, never on the website.
           </p>
@@ -236,7 +237,7 @@ export default function AlumniPage() {
 
       {/* Where they live */}
       {!isLoading && alumni.length > 0 && (
-        <div className="grid gap-4 rounded-lg border bg-card p-4 lg:grid-cols-[minmax(0,560px)_1fr]">
+        <div className="grid gap-4 rounded-xl border bg-card shadow-surface p-4 lg:grid-cols-[minmax(0,560px)_1fr]">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">
               Where they live
@@ -374,7 +375,7 @@ export default function AlumniPage() {
       )}
 
       {/* Table */}
-      <div className="rounded-lg border bg-card overflow-hidden">
+      <div className="rounded-xl border bg-card shadow-surface overflow-hidden">
         {isLoading ? (
           <div className="p-4"><SkeletonRows /></div>
         ) : rows.length === 0 ? (
@@ -499,7 +500,7 @@ export default function AlumniPage() {
         />
       )}
       {graduateOpen && <GraduateDialog onClose={() => setGraduateOpen(false)} />}
-    </div>
+    </Page>
   );
 }
 

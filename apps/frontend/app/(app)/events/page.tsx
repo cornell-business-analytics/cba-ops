@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { createApi } from "@/lib/api";
 import type { Event, RecruitmentStep } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { Page } from "@/components/layout/Page";
 
 type EventForm = {
   title: string;
@@ -267,10 +268,10 @@ export default function EventsPage() {
     .sort((a, b) => new Date(b.event_date).getTime() - new Date(a.event_date).getTime());
 
   return (
-    <div className="p-6 space-y-5">
+    <Page>
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Events</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">Events</h1>
           {!isLoading && upcoming.length > 0 && (
             <p className="text-sm text-muted-foreground mt-0.5">
               {upcoming.length} upcoming
@@ -404,11 +405,11 @@ export default function EventsPage() {
       </div>
 
       {isLoading ? (
-        <SkeletonRows rows={4} className="rounded-lg border bg-card" />
+        <SkeletonRows rows={4} className="rounded-xl border bg-card shadow-surface" />
       ) : events.length === 0 ? (
         <p className="text-sm text-muted-foreground">No events yet.</p>
       ) : (
-        <div className="rounded-lg border bg-card overflow-hidden">
+        <div className="rounded-xl border bg-card shadow-surface overflow-hidden">
           <EventGroup label="Upcoming" events={upcoming} onEdit={openEdit} onDelete={(id) => remove.mutate(id)} />
           {upcoming.length === 0 && past.length > 0 && (
             <p className="px-5 py-4 text-sm text-muted-foreground">No upcoming events.</p>
@@ -451,7 +452,7 @@ export default function EventsPage() {
           <form onSubmit={stepsForm.handleSubmit((d) => saveSteps.mutate(d))} className="space-y-3">
             <ol className="space-y-2">
               {fields.map((field, i) => (
-                <li key={field.id} className="flex gap-3 items-start rounded-lg border bg-card p-3">
+                <li key={field.id} className="flex gap-3 items-start rounded-xl border bg-card shadow-surface p-3">
                   <div className="flex-1 space-y-2">
                     <div className="flex gap-2">
                       <div className="w-16 shrink-0">
@@ -491,6 +492,6 @@ export default function EventsPage() {
           </form>
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

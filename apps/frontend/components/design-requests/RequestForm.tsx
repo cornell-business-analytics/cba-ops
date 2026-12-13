@@ -135,7 +135,7 @@ export function RequestForm() {
   ] as const;
 
   return (
-    <div className="rounded-lg border bg-card overflow-hidden">
+    <div className="rounded-xl border bg-card shadow-surface overflow-hidden">
       {/* Mode tabs */}
       <div className="flex border-b">
         {tabs.map(([m, label, Icon]) => (
