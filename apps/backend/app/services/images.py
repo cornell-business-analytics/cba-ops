@@ -140,3 +140,27 @@ def normalize_image(
         content_type, out_type, purpose, len(content), len(normalized), img.width, img.height,
     )
     return normalized, out_type
+
+
+# ---------------------------------------------------------------------------
+# On-demand thumbnails for the asset proxy (/web/v1/assets/{key}?w=N)
+# ---------------------------------------------------------------------------
+
+# Widths the front ends may request. A fixed set keeps the number of stored
+# variants bounded (and stops anyone from generating arbitrary sizes).
+THUMB_WIDTHS = (64, 128, 256, 384, 640, 828, 1080, 1600)
+THUMB_QUALITY = 80
+
+
+def make_thumbnail(data: bytes, width: int) -> bytes:
+    """Downscale to `width` px wide (never upscale), EXIF-rotated, as WebP."""
+    with Image.open(io.BytesIO(data)) as src:
+        img = ImageOps.exif_transpose(src)
+        if img.width > width:
+            height = max(1, round(img.height * width / img.width))
+            img = img.resize((width, height), Image.Resampling.LANCZOS)
+        if img.mode not in ("RGB", "RGBA"):
+            img = img.convert("RGBA" if _has_alpha(img) else "RGB")
+        out = io.BytesIO()
+        img.save(out, format="WEBP", quality=THUMB_QUALITY, method=4)
+        return out.getvalue()

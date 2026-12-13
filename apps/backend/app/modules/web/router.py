@@ -1,7 +1,10 @@
+import logging
 import uuid
 from datetime import datetime, timezone
+from functools import lru_cache
 
 import boto3
+from PIL import UnidentifiedImageError
 from botocore.config import Config
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -19,16 +22,19 @@ from app.models.setting import SiteSetting
 from app.schemas.event import EventPublic
 from app.schemas.member import MemberPublic
 from app.schemas.page import PagePublic
+from app.services.images import THUMB_WIDTHS, make_thumbnail
 
 router = APIRouter(tags=["web"])
+logger = logging.getLogger(__name__)
 
 
-@router.get("/assets/{key:path}", include_in_schema=False)
-def proxy_asset(key: str):
-    """Serve R2 assets through the backend using credentials — no public bucket access needed."""
-    if not settings.R2_ACCESS_KEY_ID:
-        raise HTTPException(status_code=503, detail="Asset storage not configured")
-    r2 = boto3.client(
+_IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}
+
+
+@lru_cache(maxsize=1)
+def _r2():
+    # One client per process: building a boto3 client costs tens of ms.
+    return boto3.client(
         "s3",
         endpoint_url=f"https://{settings.R2_ACCOUNT_ID}.r2.cloudflarestorage.com",
         aws_access_key_id=settings.R2_ACCESS_KEY_ID,
@@ -36,19 +42,62 @@ def proxy_asset(key: str):
         config=Config(signature_version="s3v4"),
         region_name="auto",
     )
+
+
+def _get(key: str):
+    obj = _r2().get_object(Bucket=settings.R2_BUCKET_NAME, Key=key)
+    return obj["Body"].read(), obj.get("ContentType", "application/octet-stream")
+
+
+@router.get("/assets/{key:path}", include_in_schema=False)
+def proxy_asset(key: str, w: int | None = Query(default=None)):
+    """Serve R2 assets through the backend using credentials — no public bucket access needed.
+
+    `?w=N` returns a WebP thumbnail N px wide (N must be in THUMB_WIDTHS). The
+    thumbnail is generated once, stored in R2 under thumbs/, and reused, so
+    avatars and team-grid photos don't download multi-MB originals.
+    """
+    if not settings.R2_ACCESS_KEY_ID:
+        raise HTTPException(status_code=503, detail="Asset storage not configured")
+    if w is not None and w not in THUMB_WIDTHS:
+        raise HTTPException(status_code=400, detail=f"w must be one of {list(THUMB_WIDTHS)}")
+
+    if w is not None and key.startswith("uploads/"):
+        thumb_key = f"thumbs/w{w}/{key}.webp"
+        try:
+            body, _ = _get(thumb_key)
+            return Response(content=body, media_type="image/webp", headers=_IMMUTABLE)
+        except ClientError as e:
+            if e.response["Error"]["Code"] not in ("NoSuchKey", "404"):
+                raise HTTPException(status_code=502, detail="Could not fetch asset")
+        # First request for this size: build it from the original and store it.
+        try:
+            original, content_type = _get(key)
+        except ClientError as e:
+            if e.response["Error"]["Code"] in ("NoSuchKey", "404"):
+                raise HTTPException(status_code=404, detail="Asset not found")
+            raise HTTPException(status_code=502, detail="Could not fetch asset")
+        try:
+            thumb = make_thumbnail(original, w)
+        except (UnidentifiedImageError, OSError):
+            # Not an image we can resize: serve the original untouched.
+            return Response(content=original, media_type=content_type, headers=_IMMUTABLE)
+        try:
+            _r2().put_object(
+                Bucket=settings.R2_BUCKET_NAME, Key=thumb_key, Body=thumb,
+                ContentType="image/webp", CacheControl=_IMMUTABLE["Cache-Control"],
+            )
+        except ClientError:
+            logger.warning("thumbnail store failed for %s", thumb_key)
+        return Response(content=thumb, media_type="image/webp", headers=_IMMUTABLE)
+
     try:
-        obj = r2.get_object(Bucket=settings.R2_BUCKET_NAME, Key=key)
-        body = obj["Body"].read()
+        body, content_type = _get(key)
     except ClientError as e:
-        code = e.response["Error"]["Code"]
-        if code in ("NoSuchKey", "404"):
+        if e.response["Error"]["Code"] in ("NoSuchKey", "404"):
             raise HTTPException(status_code=404, detail="Asset not found")
         raise HTTPException(status_code=502, detail="Could not fetch asset")
-    return Response(
-        content=body,
-        media_type=obj.get("ContentType", "application/octet-stream"),
-        headers={"Cache-Control": "public, max-age=31536000, immutable"},
-    )
+    return Response(content=body, media_type=content_type, headers=_IMMUTABLE)
 
 
 @router.get("/health")
