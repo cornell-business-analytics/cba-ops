@@ -59,12 +59,23 @@ async def ctx(db_session, _role_clients):
             "member": member_ac, "eboard": eboard_ac, "db": db_session}
 
 
-async def test_lists_only_my_assigned_chats_in_active_cycles(ctx):
+async def test_lists_only_my_assigned_chats_in_every_cycle(ctx):
     r = await ctx["member"].get("/ops/v1/my-coffee-chats")
     assert r.status_code == 200
-    assert sorted(c["name"] for c in r.json()) == ["Ava Applicant", "Ben Applicant"]
+    chats = {c["name"]: c for c in r.json()}
+    assert sorted(chats) == ["Ava Applicant", "Ben Applicant", "Eve Applicant"]
     assert all(c["evaluation"] is None for c in r.json())
-    assert r.json()[0]["cycle_name"] == "Spring 2027"
+    assert chats["Ava Applicant"]["cycle_name"] == "Spring 2027" and chats["Ava Applicant"]["cycle_active"]
+    assert chats["Eve Applicant"]["cycle_name"] == "Fall 2025" and not chats["Eve Applicant"]["cycle_active"]
+
+
+async def test_closed_cycles_are_read_only(ctx):
+    eve = (await ctx["member"].get("/ops/v1/my-coffee-chats")).json()
+    eve = next(c for c in eve if c["name"] == "Eve Applicant")
+    r = await ctx["member"].put(f"/ops/v1/my-coffee-chats/{eve['applicant_id']}/evaluation", json={"score": 2, "comments": "x"})
+    assert r.status_code == 409
+    r = await ctx["member"].put(f"/ops/v1/my-coffee-chats/{eve['applicant_id']}/outcome", json={"happened": False})
+    assert r.status_code == 409
 
 
 async def test_score_and_edit_my_chat(ctx):
@@ -124,6 +135,7 @@ async def test_mark_chat_as_never_happened_and_undo(ctx):
     assert r.status_code == 204, r.text
     chats = (await ctx["member"].get("/ops/v1/my-coffee-chats")).json()
     # Still listed (so it can be undone), but last and not pending.
+    chats = [c for c in chats if c["cycle_active"]]
     assert [c["name"] for c in chats] == ["Ben Applicant", "Ava Applicant"]
     assert chats[-1]["chat_outcome"] == "no_chat"
 
@@ -158,6 +170,7 @@ async def test_eboard_clears_pending_chats(ctx):
     r = await ctx["eboard"].post(url)
     assert r.json() == {"chats": 2, "members": 2}
     chats = (await ctx["member"].get("/ops/v1/my-coffee-chats")).json()
+    chats = [c for c in chats if c["cycle_active"]]
     assert [c["name"] for c in chats] == ["Ava Applicant"]  # only the scored one is left
     assert chats[0]["evaluation"]["score"] == 2
 
