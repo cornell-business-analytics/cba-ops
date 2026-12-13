@@ -389,67 +389,73 @@ export default function AlumniPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full table-fixed text-sm">
+            {/* Fixed widths so every column, LinkedIn included, fits without sideways scrolling. */}
+            <colgroup>
+              <col className="w-[26%] lg:w-[23%]" />
+              <col className="w-[24%] lg:w-[21%]" />
+              <col className="hidden md:table-column md:w-[14%] lg:w-[13%]" />
+              <col className="hidden lg:table-column lg:w-[15%]" />
+              <col className="w-[22%] lg:w-[19%]" />
+              <col className="w-[4.5rem]" />
+            </colgroup>
             <thead className="bg-muted/50">
-              <tr className="text-left text-xs text-muted-foreground whitespace-nowrap">
+              <tr className="text-left text-xs text-muted-foreground">
                 <th className="px-4 py-2.5 font-medium">Name</th>
-                <th className="px-2.5 py-2.5 font-medium">Class</th>
-                <th className="px-2.5 py-2.5 font-medium">Major</th>
                 <th className="px-2.5 py-2.5 font-medium">Current role</th>
-                <th className="px-2.5 py-2.5 font-medium">Industry</th>
-                <th className="px-2.5 py-2.5 font-medium">Location</th>
-                <th className="px-2.5 py-2.5 font-medium">Past companies</th>
+                <th className="hidden px-2.5 py-2.5 font-medium md:table-cell">Location</th>
+                <th className="hidden px-2.5 py-2.5 font-medium lg:table-cell">Past companies</th>
                 <th className="px-2.5 py-2.5 font-medium">Personal email</th>
-                <th className="px-2.5 py-2.5 font-medium">LinkedIn</th>
+                <th className="px-2.5 py-2.5 text-right font-medium pr-4">LinkedIn</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {rows.map((a) => {
                 const s = contactStatus(a);
+                const classLine = [a.grad_year ? `Class of ${a.grad_year}` : null, a.major].filter(Boolean).join(" · ");
+                const roleLine = [a.current_title, a.current_industry].filter(Boolean).join(" · ");
                 return (
                   <tr key={a.id} className="group cursor-pointer transition-colors hover:bg-muted/30" onClick={() => setSelected(a)}>
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <Avatar name={a.name} />
                         <div className="min-w-0">
-                          <p className="whitespace-nowrap font-medium leading-tight">{a.name}</p>
-                          <p className="truncate text-xs text-muted-foreground">{a.last_role_title ?? "Member"}</p>
+                          <p className="truncate font-medium leading-tight" title={a.name}>{a.name}</p>
+                          <p className="truncate text-xs text-muted-foreground" title={classLine || undefined}>
+                            {classLine || (a.last_role_title ?? "Member")}
+                          </p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-2.5 py-3 tabular-nums text-muted-foreground">{a.grad_year ?? "—"}</td>
-                    <td className="px-2.5 py-3 text-muted-foreground max-w-[10rem] truncate" title={a.major ?? undefined}>{a.major ?? "—"}</td>
-                    <td className="px-2.5 py-3 min-w-[11rem]">
+                    <td className="px-2.5 py-3">
                       {a.current_company || a.current_title ? (
                         <div className="min-w-0">
-                          <p className="font-medium leading-tight">{a.current_company ?? "—"}</p>
-                          <p className="truncate text-xs text-muted-foreground">{a.current_title ?? "\u00a0"}</p>
+                          <p className="truncate font-medium leading-tight" title={a.current_company ?? undefined}>
+                            {a.current_company ?? "—"}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground" title={roleLine || undefined}>
+                            {roleLine || "\u00a0"}
+                          </p>
                         </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">Unknown</span>
                       )}
                     </td>
-                    <td className="px-2.5 py-3 whitespace-nowrap">
-                      {a.current_industry ? (
-                        <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{a.current_industry}</span>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
+                    <td className="hidden truncate px-2.5 py-3 text-muted-foreground md:table-cell" title={a.location ?? undefined}>
+                      {a.location ?? "—"}
                     </td>
-                    <td className="px-2.5 py-3 whitespace-nowrap text-muted-foreground">{a.location ?? "—"}</td>
-                    <td className="px-2.5 py-3 text-xs text-muted-foreground max-w-[12rem]">
+                    <td className="hidden px-2.5 py-3 text-xs text-muted-foreground lg:table-cell">
                       {a.past_jobs.length ? (
                         <span className="line-clamp-2" title={a.past_jobs.map((j) => job(j)).join(", ")}>
                           {a.past_jobs.map((j) => j.company ?? j.title).filter(Boolean).join(", ")}
                         </span>
                       ) : "—"}
                     </td>
-                    <td className="px-2.5 py-3 whitespace-nowrap">
+                    <td className="px-2.5 py-3">
                       {a.personal_email ? (
                         <a
                           href={`mailto:${a.personal_email}`}
-                          className="block max-w-[13rem] truncate text-sm hover:underline"
+                          className="block truncate text-sm hover:underline"
                           title={a.personal_email}
                           onClick={(e) => e.stopPropagation()}
                         >
@@ -459,31 +465,29 @@ export default function AlumniPage() {
                         <Badge variant={s.variant}>{s.label}</Badge>
                       )}
                     </td>
-                    <td className="px-2.5 py-3 whitespace-nowrap">
-                      <div className="flex items-center gap-2.5">
-                        <a
-                          href={linkedinHref(a)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          title={a.linkedin_url ? "Open LinkedIn profile" : "Search LinkedIn for them"}
-                          className={`inline-flex h-7 items-center gap-1 rounded-md border px-1.5 text-xs transition-colors ${
-                            a.linkedin_url
-                              ? "border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100"
-                              : "text-muted-foreground hover:bg-muted"
-                          }`}
-                        >
-                          {a.linkedin_url ? <Linkedin className="h-3.5 w-3.5" /> : <Search className="h-3 w-3" />}
-                          {!a.linkedin_url && "Find"}
-                        </a>
-                      </div>
+                    <td className="py-3 pl-2.5 pr-4 text-right">
+                      <a
+                        href={linkedinHref(a)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        title={a.linkedin_url ? "Open LinkedIn profile" : "Search LinkedIn for them"}
+                        aria-label={a.linkedin_url ? `Open ${a.name}'s LinkedIn` : `Search LinkedIn for ${a.name}`}
+                        className={`inline-flex h-7 items-center gap-1 rounded-md border px-1.5 text-xs transition-colors ${
+                          a.linkedin_url
+                            ? "border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100"
+                            : "text-muted-foreground hover:bg-muted"
+                        }`}
+                      >
+                        {a.linkedin_url ? <Linkedin className="h-3.5 w-3.5" /> : <Search className="h-3 w-3" />}
+                        {!a.linkedin_url && "Find"}
+                      </a>
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          </div>
         )}
       </div>
       {!isLoading && rows.length > 0 && (
