@@ -90,6 +90,16 @@ class CoffeeChatEvaluation(UUIDMixin, TimestampMixin, Base):
     score: Mapped[float | None] = mapped_column(Float, nullable=True)
     comments: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # "form": imported from the Google Form sheet. "ops": written by the paired
+    # member in the ops tool (My Coffee Chats), linked to the applicant and member.
+    source: Mapped[str] = mapped_column(String(10), nullable=False, default="form", server_default="form")
+    applicant_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("coffee_chat_applicants.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    evaluator_membership_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("memberships.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+
     cycle: Mapped["RecruitmentCycle"] = relationship(back_populates="evaluations")
 
 

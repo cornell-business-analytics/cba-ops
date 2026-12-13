@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
+import { useQuery } from "@tanstack/react-query";
+import { useApi } from "@/hooks/use-api";
 import { useAppSession } from "@/hooks/session-context";
 import {
   LayoutDashboard,
@@ -14,6 +16,7 @@ import {
   LogOut,
   ShieldCheck,
   Coffee,
+  MessageSquareText,
   ClipboardList,
   Wand2,
   ExternalLink,
@@ -45,6 +48,16 @@ export function Sidebar() {
     ? [baseNav[0], ...recruitmentNav, ...baseNav.slice(1)]
     : baseNav;
 
+  // Coffee chats assigned to me that I haven't scored yet.
+  const api = useApi();
+  const { data: myChats } = useQuery<{ evaluation: unknown }[]>({
+    queryKey: ["my-coffee-chats"],
+    queryFn: () => api.get("/ops/v1/my-coffee-chats"),
+    enabled: !!session?.accessToken,
+    staleTime: 60_000,
+  });
+  const pendingChats = myChats?.filter((c) => !c.evaluation).length ?? 0;
+
   return (
     <aside className="flex h-screen w-56 flex-col bg-sidebar text-sidebar-foreground">
       {/* Logo */}
@@ -70,6 +83,25 @@ export function Sidebar() {
             {label}
           </Link>
         ))}
+        {(myChats?.length ?? 0) > 0 && (
+          <Link
+            href="/my-coffee-chats"
+            className={cn(
+              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+              pathname.startsWith("/my-coffee-chats")
+                ? "border-l-2 border-[#1a7a3c] bg-sidebar-accent pl-[10px] font-medium text-sidebar-accent-foreground"
+                : "border-l-2 border-transparent text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+            )}
+          >
+            <MessageSquareText className="h-4 w-4 shrink-0" />
+            My Coffee Chats
+            {pendingChats > 0 && (
+              <span className="ml-auto rounded-full bg-amber-500 px-1.5 text-[10px] font-semibold leading-4 text-white tabular-nums">
+                {pendingChats}
+              </span>
+            )}
+          </Link>
+        )}
         {(role === "director" || role === "recruitment" || role === "eboard") && (
           <Link
             href="/members/edit-requests"
