@@ -38,7 +38,7 @@ client.put_bucket_cors(
     CORSConfiguration={
         "CORSRules": [
             {
-                "AllowedOrigins": ["https://cba-ops-frontend.vercel.app"],
+                "AllowedOrigins": ["https://cba-ops.vercel.app"],
                 "AllowedMethods": ["GET", "PUT"],
                 "AllowedHeaders": ["*"],
                 "MaxAgeSeconds": 3600,
