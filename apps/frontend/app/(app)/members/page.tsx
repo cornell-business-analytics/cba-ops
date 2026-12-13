@@ -5,7 +5,7 @@ import { useAppSession } from "@/hooks/session-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Search, Plus, ChevronUp, ChevronDown, ChevronsUpDown, Plane } from "lucide-react";
+import { Search, Plus, ChevronUp, ChevronDown, ChevronsUpDown, Plane, UserX } from "lucide-react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -169,9 +169,10 @@ export default function MembersPage() {
       return dir * valA.localeCompare(valB);
     });
 
-  // Members studying abroad get their own section below the main table.
-  const onCampus = filtered.filter((m) => !m.is_abroad);
-  const abroad = filtered.filter((m) => m.is_abroad);
+  // Active members first; abroad and inactive members get their own sections below.
+  const onCampus = filtered.filter((m) => m.is_active && !m.is_abroad);
+  const abroad = filtered.filter((m) => m.is_active && m.is_abroad);
+  const inactive = filtered.filter((m) => !m.is_active);
 
   const renderTable = (rows: MembershipDetail[], abroadView = false) => (
       <table className="w-full text-sm">
@@ -268,8 +269,8 @@ export default function MembersPage() {
           <h1 className="text-xl font-semibold">Members</h1>
           <p className="text-sm text-muted-foreground">
             {members.filter((m) => m.is_active && !m.is_abroad).length} active
-            {members.some((m) => m.is_abroad) && (
-              <> · {members.filter((m) => m.is_abroad).length} abroad</>
+            {members.some((m) => m.is_active && m.is_abroad) && (
+              <> · {members.filter((m) => m.is_active && m.is_abroad).length} abroad</>
             )}
             {members.filter((m) => !m.is_active).length > 0 && (
               <> · {members.filter((m) => !m.is_active).length} inactive</>
@@ -352,6 +353,21 @@ export default function MembersPage() {
             <span className="text-xs text-muted-foreground">{abroad.length}</span>
           </div>
           <div className="rounded-lg border bg-white overflow-hidden">{renderTable(abroad, true)}</div>
+        </section>
+      )}
+
+      {!isLoading && inactive.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex items-center gap-2">
+            <UserX className="h-4 w-4 text-muted-foreground" />
+            <h2 className="text-sm font-semibold">Inactive</h2>
+            <span className="text-xs text-muted-foreground">{inactive.length}</span>
+            <span className="text-xs text-muted-foreground">
+              · Not on the public team page.{" "}
+              <Link href="/alumni" className="underline hover:text-foreground">Graduates are in Alumni</Link>.
+            </span>
+          </div>
+          <div className="rounded-lg border bg-white overflow-hidden opacity-80">{renderTable(inactive)}</div>
         </section>
       )}
 

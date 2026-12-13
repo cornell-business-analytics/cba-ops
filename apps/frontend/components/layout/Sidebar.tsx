@@ -17,6 +17,7 @@ import {
   ClipboardList,
   Wand2,
   ExternalLink,
+  GraduationCap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -81,6 +82,20 @@ export function Sidebar() {
           >
             <ClipboardList className="h-4 w-4 shrink-0" />
             Edit Requests
+          </Link>
+        )}
+        {(role === "director" || role === "recruitment" || role === "eboard") && (
+          <Link
+            href="/alumni"
+            className={cn(
+              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+              pathname.startsWith("/alumni")
+                ? "border-l-2 border-[#1a7a3c] bg-sidebar-accent pl-[10px] font-medium text-sidebar-accent-foreground"
+                : "border-l-2 border-transparent text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+            )}
+          >
+            <GraduationCap className="h-4 w-4 shrink-0" />
+            Alumni
           </Link>
         )}
         {isEboard && (

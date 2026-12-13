@@ -10,6 +10,7 @@ import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Upload, CheckCircle, Clock, Loader2, Plane, XCircle } from "lucide-react";
 import { AbroadCard } from "@/components/members/AbroadCard";
+import { MoveToAlumniCard } from "@/components/alumni/MoveToAlumniCard";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -571,6 +572,9 @@ export default function MemberProfilePage() {
 
         {/* Abroad — eboard only */}
         {isEboard && <AbroadCard membership={membership} />}
+
+        {/* Graduation — eboard only */}
+        {isEboard && membership.is_active && <MoveToAlumniCard membership={membership} />}
 
         {/* Delete — eboard only */}
         {isEboard && (

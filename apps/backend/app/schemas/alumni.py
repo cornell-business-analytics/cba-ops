@@ -1,0 +1,147 @@
+import re
+import uuid
+from datetime import datetime
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.schemas.member import _proxy_url
+
+# Loose on purpose (one @, no spaces, a dot in the domain): a human reads it.
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _clean(v: str | None) -> str | None:
+    if v is None:
+        return None
+    v = v.strip()
+    return v or None
+
+
+def _clean_email(v: str | None) -> str | None:
+    v = _clean(v)
+    if v is None:
+        return None
+    if not _EMAIL_RE.match(v):
+        raise ValueError("must be a valid email address")
+    return v.lower()
+
+
+def _clean_linkedin(v: str | None) -> str | None:
+    v = _clean(v)
+    if v and not v.startswith(("http://", "https://")):
+        v = "https://" + v
+    return v
+
+
+class AlumnusJobPublic(BaseModel):
+    company: str | None
+    title: str | None
+    started_at: datetime | None
+    ended_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class AlumnusPublic(BaseModel):
+    id: uuid.UUID
+    user_id: uuid.UUID | None
+    membership_id: uuid.UUID | None
+    name: str
+    cornell_email: str
+    grad_year: str | None
+    last_role_title: str | None
+    major: str | None
+    headshot_url: str | None
+    graduated_at: datetime
+    personal_email: str | None
+    current_company: str | None
+    current_title: str | None
+    location: str | None
+    linkedin_url: str | None
+    notes: str | None
+    responded_at: datetime | None
+    invite_sent_at: datetime | None
+    invite_error: str | None
+    work_updated_at: datetime | None
+    linkedin_checked_at: datetime | None
+    past_jobs: list[AlumnusJobPublic] = []
+
+    model_config = {"from_attributes": True}
+
+    @field_validator("headshot_url", mode="before")
+    @classmethod
+    def proxy_headshot(cls, v: str | None) -> str | None:
+        return _proxy_url(v)
+
+
+class GraduateRequest(BaseModel):
+    membership_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    send_email: bool = True
+
+
+class AlumnusUpdate(BaseModel):
+    """Eboard/director edits. Only the fields sent are changed."""
+    personal_email: str | None = Field(default=None, max_length=320)
+    current_company: str | None = Field(default=None, max_length=200)
+    current_title: str | None = Field(default=None, max_length=200)
+    location: str | None = Field(default=None, max_length=200)
+    linkedin_url: str | None = Field(default=None, max_length=500)
+    grad_year: str | None = Field(default=None, max_length=20)
+    notes: str | None = Field(default=None, max_length=5000)
+
+    @field_validator("personal_email")
+    @classmethod
+    def _email(cls, v: str | None) -> str | None:
+        return _clean_email(v)
+
+    @field_validator("linkedin_url")
+    @classmethod
+    def _linkedin(cls, v: str | None) -> str | None:
+        return _clean_linkedin(v)
+
+    @field_validator("current_company", "current_title", "location", "grad_year", "notes")
+    @classmethod
+    def _text(cls, v: str | None) -> str | None:
+        return _clean(v)
+
+
+# ---------------------------------------------------------------------------
+# Public stay-in-touch form (website)
+# ---------------------------------------------------------------------------
+
+class StayInTouchView(BaseModel):
+    first_name: str
+    personal_email: str | None
+    current_company: str | None
+    current_title: str | None
+    location: str | None
+    linkedin_url: str | None
+
+
+class StayInTouchSubmit(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    personal_email: str = Field(min_length=3, max_length=320)
+    current_company: str | None = Field(default=None, max_length=200)
+    current_title: str | None = Field(default=None, max_length=200)
+    location: str | None = Field(default=None, max_length=200)
+    linkedin_url: str | None = Field(default=None, max_length=500)
+
+    @field_validator("personal_email")
+    @classmethod
+    def _personal(cls, v: str) -> str:
+        v = _clean_email(v)
+        if v is None:
+            raise ValueError("must be a valid email address")
+        if v.endswith("cornell.edu"):
+            raise ValueError("please use a personal (non-Cornell) address")
+        return v
+
+    @field_validator("linkedin_url")
+    @classmethod
+    def _linkedin(cls, v: str | None) -> str | None:
+        return _clean_linkedin(v)
+
+    @field_validator("current_company", "current_title", "location")
+    @classmethod
+    def _text(cls, v: str | None) -> str | None:
+        return _clean(v)
