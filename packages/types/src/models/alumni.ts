@@ -1,3 +1,10 @@
+export interface AlumnusJob {
+  company: string | null;
+  title: string | null;
+  started_at: string | null;
+  ended_at: string;
+}
+
 export interface Alumnus {
   id: string;
   user_id: string | null;
@@ -18,4 +25,7 @@ export interface Alumnus {
   responded_at: string | null;
   invite_sent_at: string | null;
   invite_error: string | null;
+  work_updated_at: string | null;
+  linkedin_checked_at: string | null;
+  past_jobs: AlumnusJob[];
 }

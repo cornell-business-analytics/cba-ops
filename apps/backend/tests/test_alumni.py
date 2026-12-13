@@ -13,7 +13,7 @@ import app.modules.ops.recruitment as recruitment_module
 import app.services.alumni_email as alumni_email
 from app.core.middleware import limiter
 from app.db.base import Base
-from app.models.alumni import Alumnus
+from app.models.alumni import Alumnus, AlumnusJob
 from app.models.membership import Membership, ProfileEditRequest
 from app.models.user import User, UserRole
 
@@ -46,7 +46,7 @@ async def ctx(db_session, _role_clients, monkeypatch):
     await db_session.run_sync(
         lambda s: Base.metadata.create_all(
             s.connection(),
-            tables=[Membership.__table__, ProfileEditRequest.__table__, Alumnus.__table__],
+            tables=[Membership.__table__, ProfileEditRequest.__table__, Alumnus.__table__, AlumnusJob.__table__],
         )
     )
     monkeypatch.setattr(limiter, "enabled", False)
@@ -218,3 +218,53 @@ async def test_eboard_edits_alumnus(ctx):
 async def test_unknown_membership_is_404(ctx):
     r = await ctx["eboard"].post("/ops/v1/alumni/graduate", json={"membership_ids": [str(uuid.uuid4())]})
     assert r.status_code == 404
+
+
+async def test_job_changes_build_a_history(ctx):
+    [alum] = (
+        await ctx["eboard"].post(
+            "/ops/v1/alumni/graduate", json={"membership_ids": [str(ctx["m"].id)], "send_email": False}
+        )
+    ).json()
+    url = f"/ops/v1/alumni/{alum['id']}"
+    r = await ctx["eboard"].patch(url, json={"current_company": "McKinsey", "current_title": "Analyst"})
+    assert r.json()["work_updated_at"] and r.json()["past_jobs"] == []
+    assert r.json()["linkedin_checked_at"]
+
+    # Editing something else doesn't touch work history.
+    r = await ctx["eboard"].patch(url, json={"notes": "hi"})
+    assert r.json()["past_jobs"] == []
+
+    r = await ctx["eboard"].patch(url, json={"current_company": "Stripe", "current_title": "Data Scientist"})
+    body = r.json()
+    assert body["current_company"] == "Stripe"
+    assert [(j["company"], j["title"]) for j in body["past_jobs"]] == [("McKinsey", "Analyst")]
+
+    listed = (await ctx["member"].get("/ops/v1/alumni", headers={"X-Test-User": "director"})).json()
+    assert listed[0]["past_jobs"][0]["company"] == "McKinsey"
+
+
+async def test_alum_form_job_change_is_tracked(ctx):
+    await ctx["eboard"].post("/ops/v1/alumni/graduate", json={"membership_ids": [str(ctx["m"].id)]})
+    token = _token_from_sent()
+    base = {"token": token, "personal_email": "alex@gmail.com"}
+    await ctx["member"].post("/web/v1/alumni/stay-in-touch", json={**base, "current_company": "Jane Street"})
+    await ctx["member"].post("/web/v1/alumni/stay-in-touch", json={**base, "current_company": "Citadel"})
+    [alum] = (await ctx["eboard"].get("/ops/v1/alumni")).json()
+    assert alum["current_company"] == "Citadel"
+    assert [j["company"] for j in alum["past_jobs"]] == ["Jane Street"]
+
+
+async def test_mark_linkedin_checked(ctx):
+    [alum] = (
+        await ctx["eboard"].post(
+            "/ops/v1/alumni/graduate", json={"membership_ids": [str(ctx["m"].id)], "send_email": False}
+        )
+    ).json()
+    assert alum["linkedin_checked_at"] is None
+    r = await ctx["member"].post(
+        f"/ops/v1/alumni/{alum['id']}/linkedin-checked", headers={"X-Test-User": "director"}
+    )
+    assert r.status_code == 200 and r.json()["linkedin_checked_at"]
+    r = await ctx["member"].post(f"/ops/v1/alumni/{alum['id']}/linkedin-checked")
+    assert r.status_code == 403

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, GraduationCap, Linkedin, Mail, Search } from "lucide-react";
+import { Building2, CheckCircle2, Download, ExternalLink, GraduationCap, Linkedin, Mail, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,10 +23,44 @@ function contactStatus(a: Alumnus): { label: string; variant: "success" | "warni
   return { label: "Not emailed", variant: "outline" };
 }
 
+const STALE_DAYS = 180;
+
+function daysSince(iso: string | null): number | null {
+  return iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000) : null;
+}
+
+function ago(iso: string | null): string {
+  const d = daysSince(iso);
+  if (d === null) return "never";
+  if (d < 1) return "today";
+  if (d < 30) return `${d}d ago`;
+  if (d < 365) return `${Math.floor(d / 30)}mo ago`;
+  return `${(d / 365).toFixed(1).replace(/\.0$/, "")}y ago`;
+}
+
+function needsCheck(a: Alumnus): boolean {
+  const d = daysSince(a.linkedin_checked_at);
+  return d === null || d > STALE_DAYS;
+}
+
+function job(a: { current_title?: string | null; current_company?: string | null; title?: string | null; company?: string | null }): string {
+  const title = a.current_title ?? a.title;
+  const company = a.current_company ?? a.company;
+  return [title, company].filter(Boolean).join(" @ ");
+}
+
+/** Their profile if we have it, otherwise a LinkedIn people search for them. */
+function linkedinHref(a: Alumnus): string {
+  return (
+    a.linkedin_url ??
+    `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${a.name} Cornell`)}`
+  );
+}
+
 function toCsv(rows: Alumnus[]): string {
   const cols: (keyof Alumnus)[] = [
     "name", "grad_year", "personal_email", "cornell_email", "last_role_title", "major",
-    "current_company", "current_title", "location", "linkedin_url", "notes",
+    "current_company", "current_title", "location", "linkedin_url", "linkedin_checked_at", "notes",
   ];
   const esc = (v: unknown) => {
     const s = v == null ? "" : String(v);
@@ -41,6 +75,8 @@ export default function AlumniPage() {
   const isEboard = session?.role === "eboard";
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("all");
+  const [view, setView] = useState<"all" | "check" | "no_email">("all");
+  const [company, setCompany] = useState<string | null>(null);
   const [selected, setSelected] = useState<Alumnus | null>(null);
   const [graduateOpen, setGraduateOpen] = useState(false);
 
@@ -55,10 +91,20 @@ export default function AlumniPage() {
     [alumni],
   );
 
+  // Where alumni work, most common first.
+  const employers = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const a of alumni) if (a.current_company) counts.set(a.current_company, (counts.get(a.current_company) ?? 0) + 1);
+    return [...counts.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+  }, [alumni]);
+  const toCheck = alumni.filter(needsCheck).length;
+
   const q = search.trim().toLowerCase();
   const rows = alumni.filter(
     (a) =>
       (classFilter === "all" || a.grad_year === classFilter) &&
+      (view === "all" || (view === "check" ? needsCheck(a) : !a.personal_email)) &&
+      (!company || a.current_company === company) &&
       (!q ||
         [a.name, a.personal_email, a.cornell_email, a.current_company, a.current_title, a.location, a.last_role_title]
           .some((v) => (v ?? "").toLowerCase().includes(q))),
@@ -83,7 +129,8 @@ export default function AlumniPage() {
             <GraduationCap className="h-5 w-5" /> Alumni
           </h1>
           <p className="text-sm text-muted-foreground">
-            {alumni.length} alumni · {reached} with a personal email. Internal only, never shown on the website.
+            {alumni.length} alumni · {reached} with a personal email · {toCheck} due a LinkedIn check.
+            Internal only, never shown on the website.
           </p>
         </div>
         <div className="flex gap-2">
@@ -115,7 +162,39 @@ export default function AlumniPage() {
             {classes.map((c) => <SelectItem key={c} value={c}>Class of {c}</SelectItem>)}
           </SelectContent>
         </Select>
+        <Select value={view} onValueChange={(v) => setView(v as typeof view)}>
+          <SelectTrigger className="w-52"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Everyone</SelectItem>
+            <SelectItem value="check">Due a LinkedIn check ({toCheck})</SelectItem>
+            <SelectItem value="no_email">No personal email ({alumni.length - reached})</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
+
+      {employers.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="flex items-center gap-1 text-xs text-muted-foreground mr-1">
+            <Building2 className="h-3.5 w-3.5" /> Where they work
+          </span>
+          {employers.slice(0, 15).map(([name, n]) => (
+            <button
+              key={name}
+              onClick={() => setCompany(company === name ? null : name)}
+              className={`rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
+                company === name ? "bg-foreground text-background" : "bg-white hover:bg-muted"
+              }`}
+            >
+              {name} <span className="opacity-60">{n}</span>
+            </button>
+          ))}
+          {company && (
+            <button className="text-xs text-muted-foreground underline ml-1" onClick={() => setCompany(null)}>
+              clear
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="rounded-lg border bg-white overflow-hidden">
         {isLoading ? (
@@ -134,10 +213,10 @@ export default function AlumniPage() {
               <tr className="text-left text-xs text-muted-foreground">
                 <th className="px-4 py-2.5 font-medium">Name</th>
                 <th className="px-4 py-2.5 font-medium">Class</th>
+                <th className="px-4 py-2.5 font-medium">Works at</th>
+                <th className="px-4 py-2.5 font-medium">LinkedIn</th>
                 <th className="px-4 py-2.5 font-medium">Personal email</th>
-                <th className="px-4 py-2.5 font-medium">Now</th>
                 <th className="px-4 py-2.5 font-medium">Location</th>
-                <th className="px-4 py-2.5 font-medium">Last CBA role</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -146,16 +225,35 @@ export default function AlumniPage() {
                 return (
                   <tr key={a.id} className="hover:bg-muted/20 cursor-pointer" onClick={() => setSelected(a)}>
                     <td className="px-4 py-2.5 font-medium">
-                      <span className="flex items-center gap-1.5">
-                        {a.name}
-                        {a.linkedin_url && (
-                          <a href={a.linkedin_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
-                            <Linkedin className="h-3.5 w-3.5 text-sky-700" />
-                          </a>
-                        )}
-                      </span>
+                      {a.name}
+                      {a.last_role_title && (
+                        <span className="block text-xs font-normal text-muted-foreground">{a.last_role_title}</span>
+                      )}
                     </td>
                     <td className="px-4 py-2.5 text-muted-foreground">{a.grad_year ?? "—"}</td>
+                    <td className="px-4 py-2.5">
+                      {job(a) || <span className="text-muted-foreground">—</span>}
+                      {a.past_jobs.length > 0 && (
+                        <span className="block text-xs text-muted-foreground">
+                          prev. {a.past_jobs[0].company ?? a.past_jobs[0].title}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <a
+                        href={linkedinHref(a)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1 text-xs text-sky-700 hover:underline"
+                      >
+                        <Linkedin className="h-3.5 w-3.5" />
+                        {a.linkedin_url ? "Open" : "Find"}
+                      </a>
+                      <span className={`block text-xs ${needsCheck(a) ? "text-amber-600" : "text-muted-foreground"}`}>
+                        checked {ago(a.linkedin_checked_at)}
+                      </span>
+                    </td>
                     <td className="px-4 py-2.5">
                       {a.personal_email ? (
                         <a href={`mailto:${a.personal_email}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>
@@ -165,11 +263,7 @@ export default function AlumniPage() {
                         <Badge variant={s.variant}>{s.label}</Badge>
                       )}
                     </td>
-                    <td className="px-4 py-2.5 text-muted-foreground">
-                      {[a.current_title, a.current_company].filter(Boolean).join(" @ ") || "—"}
-                    </td>
                     <td className="px-4 py-2.5 text-muted-foreground">{a.location ?? "—"}</td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{a.last_role_title ?? "—"}</td>
                   </tr>
                 );
               })}
@@ -220,6 +314,11 @@ function AlumnusDialog({ alum, canManage, onClose }: { alum: Alumnus; canManage:
       return refresh();
     },
   });
+  const checked = useMutation({
+    meta: { successMessage: "Marked as checked" },
+    mutationFn: () => api.post<Alumnus>(`/ops/v1/alumni/${alum.id}/linkedin-checked`, {}),
+    onSuccess: refresh,
+  });
   const restore = useMutation({
     meta: { successMessage: `${alum.name} is a member again` },
     mutationFn: () => api.post(`/ops/v1/alumni/${alum.id}/restore`, {}),
@@ -269,17 +368,56 @@ function AlumnusDialog({ alum, canManage, onClose }: { alum: Alumnus; canManage:
           )}
         </div>
 
+        <div className="rounded-md border p-3 flex items-center justify-between gap-3 text-xs">
+          <div>
+            <p className="font-medium flex items-center gap-1.5">
+              <Linkedin className="h-3.5 w-3.5 text-sky-700" /> LinkedIn
+            </p>
+            <p className={needsCheck(alum) ? "text-amber-600" : "text-muted-foreground"}>
+              Last checked {ago(alum.linkedin_checked_at)}
+              {alum.work_updated_at && <> · job updated {ago(alum.work_updated_at)}</>}
+            </p>
+          </div>
+          <div className="flex gap-2 shrink-0">
+            <Button asChild size="sm" variant="outline">
+              <a href={linkedinHref(alum)} target="_blank" rel="noopener noreferrer">
+                {alum.linkedin_url ? "Open profile" : "Search LinkedIn"} <ExternalLink className="h-3 w-3 ml-1" />
+              </a>
+            </Button>
+            <Button size="sm" variant="outline" loading={checked.isPending} onClick={() => checked.mutate()}>
+              <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Still accurate
+            </Button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">{field("personal_email", "Personal email", "name@gmail.com")}</div>
           {field("current_title", "Title")}
           {field("current_company", "Company")}
           {field("location", "Location", "New York, NY")}
-          {field("linkedin_url", "LinkedIn")}
+          {field("linkedin_url", "LinkedIn URL", "linkedin.com/in/…")}
           <div className="col-span-2 space-y-1">
             <Label className="text-xs">Notes</Label>
             <Textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </div>
         </div>
+        <p className="-mt-1 text-[11px] text-muted-foreground">
+          Changing their title or company saves the old one to their work history and marks LinkedIn as checked.
+        </p>
+
+        {alum.past_jobs.length > 0 && (
+          <div className="space-y-1 text-xs">
+            <p className="font-medium">Work history</p>
+            <ul className="space-y-0.5 text-muted-foreground">
+              {alum.past_jobs.map((j, i) => (
+                <li key={i} className="flex justify-between gap-3">
+                  <span>{job(j) || "—"}</span>
+                  <span className="shrink-0">until {new Date(j.ended_at).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {canManage && (
           <div className="border-t pt-3 text-xs">

@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.db.session import get_db
 from app.models.alumni import Alumnus
@@ -15,12 +16,17 @@ from app.modules.ops.deps import require_role
 from app.modules.ops.members import _revalidate_member
 from app.schemas.alumni import AlumnusPublic, AlumnusUpdate, GraduateRequest
 from app.services.alumni_email import send_invite
+from app.services.alumni_work import apply_work_change
 
 router = APIRouter(prefix="/alumni", tags=["alumni"])
 
 
 async def _get_alum(db: AsyncSession, alumnus_id: uuid.UUID) -> Alumnus:
-    alum = await db.get(Alumnus, alumnus_id)
+    alum = (
+        await db.execute(
+            select(Alumnus).options(selectinload(Alumnus.past_jobs)).where(Alumnus.id == alumnus_id)
+        )
+    ).scalar_one_or_none()
     if not alum:
         raise HTTPException(status_code=404, detail="Alumnus not found")
     return alum
@@ -32,7 +38,9 @@ async def list_alumni(
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Alumnus).order_by(Alumnus.grad_year.desc().nulls_last(), Alumnus.name)
+        select(Alumnus)
+        .options(selectinload(Alumnus.past_jobs))
+        .order_by(Alumnus.grad_year.desc().nulls_last(), Alumnus.name)
     )
     return result.scalars().all()
 
@@ -88,6 +96,7 @@ async def graduate_members(
             headshot_url=m.headshot_url,
             linkedin_url=m.linkedin_url,
             graduated_at=now,
+            past_jobs=[],
         )
         db.add(alum)
         created.append(alum)
@@ -118,8 +127,30 @@ async def update_alumnus(
     db: AsyncSession = Depends(get_db),
 ):
     alum = await _get_alum(db, alumnus_id)
-    for field, value in body.model_dump(exclude_unset=True).items():
+    data = body.model_dump(exclude_unset=True)
+    if "current_company" in data or "current_title" in data:
+        changed = apply_work_change(
+            alum,
+            data.pop("current_company", alum.current_company),
+            data.pop("current_title", alum.current_title),
+        )
+        if changed:  # whoever typed the new job just looked it up
+            alum.linkedin_checked_at = alum.work_updated_at
+    for field, value in data.items():
         setattr(alum, field, value)
+    await db.commit()
+    return alum
+
+
+@router.post("/{alumnus_id}/linkedin-checked", response_model=AlumnusPublic)
+async def mark_linkedin_checked(
+    alumnus_id: uuid.UUID,
+    _: User = Depends(require_role(UserRole.director)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Someone looked at their LinkedIn and their info is up to date."""
+    alum = await _get_alum(db, alumnus_id)
+    alum.linkedin_checked_at = datetime.now(timezone.utc)
     await db.commit()
     return alum
 

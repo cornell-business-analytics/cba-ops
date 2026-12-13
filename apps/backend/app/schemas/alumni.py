@@ -33,6 +33,15 @@ def _clean_linkedin(v: str | None) -> str | None:
     return v
 
 
+class AlumnusJobPublic(BaseModel):
+    company: str | None
+    title: str | None
+    started_at: datetime | None
+    ended_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
 class AlumnusPublic(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID | None
@@ -53,6 +62,9 @@ class AlumnusPublic(BaseModel):
     responded_at: datetime | None
     invite_sent_at: datetime | None
     invite_error: str | None
+    work_updated_at: datetime | None
+    linkedin_checked_at: datetime | None
+    past_jobs: list[AlumnusJobPublic] = []
 
     model_config = {"from_attributes": True}
 

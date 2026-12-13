@@ -1,4 +1,4 @@
-"""Alumni database
+"""Alumni database (+ job history)
 
 Revision ID: 0033_alumni
 Revises: 0032_members_abroad
@@ -34,6 +34,8 @@ def upgrade() -> None:
         sa.Column("linkedin_url", sa.String(500), nullable=True),
         sa.Column("notes", sa.Text(), nullable=True),
         sa.Column("responded_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("work_updated_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("linkedin_checked_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("invite_token_hash", sa.String(64), nullable=True, unique=True),
         sa.Column("invite_expires_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("invite_sent_at", sa.DateTime(timezone=True), nullable=True),
@@ -41,7 +43,19 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
     )
+    op.create_table(
+        "alumni_jobs",
+        sa.Column("id", UUID(as_uuid=True), primary_key=True),
+        sa.Column("alumnus_id", UUID(as_uuid=True), sa.ForeignKey("alumni.id", ondelete="CASCADE"), nullable=False),
+        sa.Column("company", sa.String(200), nullable=True),
+        sa.Column("title", sa.String(200), nullable=True),
+        sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("ended_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+    )
+    op.create_index("ix_alumni_jobs_alumnus_id", "alumni_jobs", ["alumnus_id"])
 
 
 def downgrade() -> None:
+    op.drop_index("ix_alumni_jobs_alumnus_id", table_name="alumni_jobs")
+    op.drop_table("alumni_jobs")
     op.drop_table("alumni")

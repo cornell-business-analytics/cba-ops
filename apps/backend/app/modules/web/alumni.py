@@ -4,12 +4,14 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.middleware import limiter
 from app.db.session import get_db
 from app.models.alumni import Alumnus
 from app.schemas.alumni import StayInTouchSubmit, StayInTouchView
 from app.services.alumni_email import hash_token
+from app.services.alumni_work import apply_work_change
 
 router = APIRouter(prefix="/alumni", tags=["web"])
 
@@ -18,7 +20,9 @@ _EXPIRED = "This link has expired or was replaced by a newer one. Reply to the e
 
 async def _by_token(db: AsyncSession, token: str) -> Alumnus:
     alum = (
-        await db.execute(select(Alumnus).where(Alumnus.invite_token_hash == hash_token(token)))
+        await db.execute(select(Alumnus)
+            .options(selectinload(Alumnus.past_jobs))
+            .where(Alumnus.invite_token_hash == hash_token(token)))
     ).scalar_one_or_none()
     if alum is None:
         raise HTTPException(status_code=404, detail=_EXPIRED)
@@ -60,8 +64,7 @@ async def submit_stay_in_touch(
 ):
     alum = await _by_token(db, body.token)
     alum.personal_email = body.personal_email
-    alum.current_company = body.current_company
-    alum.current_title = body.current_title
+    apply_work_change(alum, body.current_company, body.current_title)
     alum.location = body.location
     if body.linkedin_url:
         alum.linkedin_url = body.linkedin_url

@@ -1,5 +1,5 @@
 export type { User, UserRole, UserSession, AllowedEmail } from "./models/user";
-export type { Alumnus } from "./models/alumni";
+export type { Alumnus, AlumnusJob } from "./models/alumni";
 export type { Cohort, CohortPublic, Membership, MembershipDetail, Member, MemberPublic, ProfileEditRequest } from "./models/member";
 export type {
   CandidateStatus,

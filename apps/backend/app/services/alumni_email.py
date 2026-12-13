@@ -94,3 +94,4 @@ async def send_invite(db: AsyncSession, alum: Alumnus) -> None:
     finally:
         if alum.invite_error:
             logger.warning("alumni_invite_failed", alumnus_id=str(alum.id), error=alum.invite_error)
+
