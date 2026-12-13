@@ -119,6 +119,10 @@ export default function MemberProfilePage() {
     queryKey: ["members", id],
     queryFn: () => api().get(`/ops/v1/members/${id}`),
     enabled: !!session?.accessToken,
+    // Opening a profile from the directory: show the row we already have
+    // instantly, then refresh it in the background.
+    placeholderData: () =>
+      qc.getQueryData<MembershipDetail[]>(["members"])?.find((m) => m.id === id),
   });
 
   useEffect(() => {
