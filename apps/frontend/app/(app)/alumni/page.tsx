@@ -36,8 +36,6 @@ function contactStatus(a: Alumnus): { label: string; variant: "success" | "warni
   return { label: "Not emailed", variant: "outline" };
 }
 
-const STALE_DAYS = 180;
-
 function daysSince(iso: string | null): number | null {
   return iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000) : null;
 }
@@ -49,11 +47,6 @@ function ago(iso: string | null): string {
   if (d < 30) return `${d}d ago`;
   if (d < 365) return `${Math.floor(d / 30)}mo ago`;
   return `${(d / 365).toFixed(1).replace(/\.0$/, "")}y ago`;
-}
-
-function needsCheck(a: Alumnus): boolean {
-  const d = daysSince(a.linkedin_checked_at);
-  return d === null || d > STALE_DAYS;
 }
 
 function job(a: { current_title?: string | null; current_company?: string | null; title?: string | null; company?: string | null }): string {
@@ -73,7 +66,7 @@ function linkedinHref(a: Alumnus): string {
 function toCsv(rows: Alumnus[]): string {
   const cols: (keyof Alumnus)[] = [
     "name", "grad_year", "personal_email", "cornell_email", "last_role_title", "major",
-    "current_company", "current_title", "current_industry", "location", "linkedin_url", "linkedin_checked_at", "notes",
+    "current_company", "current_title", "current_industry", "location", "linkedin_url", "notes",
   ];
   const esc = (v: unknown) => {
     const s = v == null ? "" : String(v);
@@ -125,8 +118,7 @@ export default function AlumniPage() {
   const isEboard = session?.role === "eboard";
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("all");
-  const [view, setView] = useState<"all" | "check" | "no_email">("all");
-  const [confirmBulk, setConfirmBulk] = useState(false);
+  const [view, setView] = useState<"all" | "no_email">("all");
   const [company, setCompany] = useState<string | null>(null);
   const [industry, setIndustry] = useState("all");
   const [place, setPlace] = useState<string | null>(null); // a US state code, "abroad", or "unknown"
@@ -151,7 +143,6 @@ export default function AlumniPage() {
     for (const a of alumni) if (a.current_company) counts.set(a.current_company, (counts.get(a.current_company) ?? 0) + 1);
     return [...counts.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
   }, [alumni]);
-  const toCheck = alumni.filter(needsCheck).length;
   const industries = useMemo(
     () => [...new Set(alumni.map((a) => a.current_industry).filter(Boolean) as string[])].sort(),
     [alumni],
@@ -186,7 +177,7 @@ export default function AlumniPage() {
   const rows = alumni.filter(
     (a) =>
       (classFilter === "all" || a.grad_year === classFilter) &&
-      (view === "all" || (view === "check" ? needsCheck(a) : !a.personal_email)) &&
+      (view === "all" || !a.personal_email) &&
       (!company || a.current_company === company) &&
       (industry === "all" || a.current_industry === industry) &&
       (!place || places.keyOf.get(a.id) === place) &&
@@ -194,15 +185,6 @@ export default function AlumniPage() {
         [a.name, a.personal_email, a.cornell_email, a.current_company, a.current_title, a.location, a.last_role_title]
           .some((v) => (v ?? "").toLowerCase().includes(q))),
   );
-  const qc = useQueryClient();
-  const bulkChecked = useMutation({
-    mutationFn: (ids: string[]) => api.post<{ updated: number }>("/ops/v1/alumni/linkedin-checked", { ids }),
-    onSuccess: async (r) => {
-      toast.success(`Marked ${r.updated} LinkedIn${r.updated === 1 ? "" : "s"} as checked`);
-      setConfirmBulk(false);
-      await qc.invalidateQueries({ queryKey: ["alumni"] });
-    },
-  });
   const filtering = !!q || classFilter !== "all" || view !== "all" || !!company || industry !== "all" || !!place;
 
   function exportCsv() {
@@ -243,7 +225,7 @@ export default function AlumniPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Stat
           label="Alumni"
           value={isLoading ? <Skeleton className="h-8 w-12" /> : alumni.length}
@@ -255,13 +237,6 @@ export default function AlumniPage() {
           hint="Everyone else: reach out on LinkedIn"
           onClick={() => setView(view === "no_email" ? "all" : "no_email")}
           active={view === "no_email"}
-        />
-        <Stat
-          label="LinkedIn check due"
-          value={isLoading ? <Skeleton className="h-8 w-10" /> : <span className={toCheck ? "text-amber-600" : ""}>{toCheck}</span>}
-          hint={`Not checked in ${STALE_DAYS / 30}+ months`}
-          onClick={() => setView(view === "check" ? "all" : "check")}
-          active={view === "check"}
         />
       </div>
 
@@ -362,7 +337,6 @@ export default function AlumniPage() {
         <div className="flex rounded-md border bg-white p-0.5 text-xs">
           {([
             ["all", "Everyone"],
-            ["check", `Check due · ${toCheck}`],
             ["no_email", `No email · ${alumni.length - reached}`],
           ] as const).map(([v, label]) => (
             <button
@@ -376,21 +350,6 @@ export default function AlumniPage() {
             </button>
           ))}
         </div>
-        {view === "check" && rows.length > 0 && (
-          confirmBulk ? (
-            <span className="flex items-center gap-2 text-xs">
-              <span className="text-muted-foreground">Mark all {rows.length} shown as checked today?</span>
-              <Button size="sm" className="h-7" loading={bulkChecked.isPending} onClick={() => bulkChecked.mutate(rows.map((a) => a.id))}>
-                Yes, mark checked
-              </Button>
-              <Button size="sm" variant="ghost" className="h-7" onClick={() => setConfirmBulk(false)}>Cancel</Button>
-            </span>
-          ) : (
-            <Button size="sm" variant="outline" className="h-8" onClick={() => setConfirmBulk(true)}>
-              <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Mark all {rows.length} as checked
-            </Button>
-          )
-        )}
         {filtering && (
           <button
             className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
@@ -453,7 +412,6 @@ export default function AlumniPage() {
             <tbody className="divide-y">
               {rows.map((a) => {
                 const s = contactStatus(a);
-                const stale = needsCheck(a);
                 return (
                   <tr key={a.id} className="group cursor-pointer transition-colors hover:bg-muted/30" onClick={() => setSelected(a)}>
                     <td className="px-4 py-3">
@@ -523,13 +481,6 @@ export default function AlumniPage() {
                           {a.linkedin_url ? <Linkedin className="h-3.5 w-3.5" /> : <Search className="h-3 w-3" />}
                           {!a.linkedin_url && "Find"}
                         </a>
-                        <span
-                          className={`flex items-center gap-1 text-xs ${stale ? "text-amber-600" : "text-muted-foreground"}`}
-                          title={`LinkedIn last checked ${ago(a.linkedin_checked_at)}`}
-                        >
-                          <span className={`h-1.5 w-1.5 rounded-full ${stale ? "bg-amber-500" : "bg-emerald-500"}`} />
-                          {a.linkedin_checked_at ? ago(a.linkedin_checked_at).replace(" ago", "") : "never"}
-                        </span>
                       </div>
                     </td>
                   </tr>
@@ -598,11 +549,6 @@ function AlumnusDialog({ alum, canManage, onClose }: { alum: Alumnus; canManage:
       return refresh();
     },
   });
-  const checked = useMutation({
-    meta: { successMessage: "Marked as checked" },
-    mutationFn: () => api.post<Alumnus>(`/ops/v1/alumni/${alum.id}/linkedin-checked`, {}),
-    onSuccess: refresh,
-  });
   const restore = useMutation({
     meta: { successMessage: `${alum.name} is a member again` },
     mutationFn: () => api.post(`/ops/v1/alumni/${alum.id}/restore`, {}),
@@ -657,19 +603,15 @@ function AlumnusDialog({ alum, canManage, onClose }: { alum: Alumnus; canManage:
             <p className="font-medium flex items-center gap-1.5">
               <Linkedin className="h-3.5 w-3.5 text-sky-700" /> LinkedIn
             </p>
-            <p className={needsCheck(alum) ? "text-amber-600" : "text-muted-foreground"}>
-              Last checked {ago(alum.linkedin_checked_at)}
-              {alum.work_updated_at && <> · job updated {ago(alum.work_updated_at)}</>}
-            </p>
+            {alum.work_updated_at && (
+              <p className="text-muted-foreground">Job updated {ago(alum.work_updated_at)}</p>
+            )}
           </div>
           <div className="flex gap-2 shrink-0">
             <Button asChild size="sm" variant="outline">
               <a href={linkedinHref(alum)} target="_blank" rel="noopener noreferrer">
                 {alum.linkedin_url ? "Open profile" : "Search LinkedIn"} <ExternalLink className="h-3 w-3 ml-1" />
               </a>
-            </Button>
-            <Button size="sm" variant="outline" loading={checked.isPending} onClick={() => checked.mutate()}>
-              <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Still accurate
             </Button>
           </div>
         </div>
@@ -688,7 +630,7 @@ function AlumnusDialog({ alum, canManage, onClose }: { alum: Alumnus; canManage:
           <div className="col-span-2">{field("linkedin_url", "LinkedIn URL", "linkedin.com/in/…")}</div>
         </div>
         <p className="text-[11px] leading-snug text-muted-foreground">
-          Changing their role or company moves the old one into past companies and marks LinkedIn as checked.
+          Changing their role or company moves the old one into past companies.
         </p>
 
         <div className="space-y-1.5">
