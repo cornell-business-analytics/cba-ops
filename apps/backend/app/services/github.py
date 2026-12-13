@@ -159,7 +159,7 @@ async def _get_website_preview_url(pr_number: int) -> str | None:
     """The commit status Vercel posts (context 'Vercel – cba-website') has its
     target_url pointing at Vercel's internal inspector/dashboard page, not the
     live deployed site — and this repo also deploys a second, unrelated
-    'cba-ops-frontend' preview on every PR. The actual live preview URL, keyed
+    'cba-ops' preview on every PR. The actual live preview URL, keyed
     by project, only exists in the vercel[bot] PR comment's embedded metadata
     (a base64 JSON blob after a `[vc]: #<hash>:` marker), so that's what we
     parse here, matching on rootDirectory == "apps/website" specifically.

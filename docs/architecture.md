@@ -114,7 +114,7 @@ it — confirms after reviewing the Vercel preview, which merges the PR and ship
   seen image path) is committed rather than silently reported as a no-op.
 - **Preview**: no custom render pipeline — the agent's PR gets Vercel's existing
   automatic PR-preview deployment for free, same as any other PR. This repo has *two*
-  Vercel projects (`cba-website` and `cba-ops-frontend`), both of which deploy a preview
+  Vercel projects (`cba-website` and `cba-ops`), both of which deploy a preview
   on every PR — the backend has to specifically pick out the `apps/website` one.
   CI state is polled by reading **both** of GitHub's check APIs in parallel
   (`app/services/github.py::_collect_checks`): `/commits/{ref}/status` for Vercel (which

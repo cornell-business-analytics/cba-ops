@@ -5,7 +5,7 @@ The website and internal operations tool for [Cornell Business Analytics](https:
 | | URL | Hosting |
 |---|---|---|
 | Public website | https://www.cornellbusinessanalytics.org | Vercel (`cba-website`) |
-| Ops tool | https://cba-ops-frontend.vercel.app | Vercel (`cba-ops-frontend`) |
+| Ops tool | https://cba-ops.vercel.app | Vercel (`cba-ops`) |
 | API | https://cba-ops-production.up.railway.app | Railway (project `CBA-ops`, service `cba-ops`) |
 
 ## What's in it
