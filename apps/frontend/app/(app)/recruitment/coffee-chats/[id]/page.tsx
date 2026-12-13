@@ -35,6 +35,7 @@ interface Evaluation {
   chat_date: string | null;
   score: number | null;
   comments: string | null;
+  source: "form" | "ops";
 }
 
 interface CycleExclusion {
@@ -973,13 +974,21 @@ export default function CycleDetailPage() {
                           <p className="font-medium">{e.applicant_name}</p>
                           <p className="text-xs text-muted-foreground">{e.applicant_email}</p>
                         </td>
-                        <td className="px-4 py-3 text-muted-foreground">{e.member_name}</td>
+                        <td className="px-4 py-3 text-muted-foreground">
+                          {e.member_name}
+                          <span
+                            title={e.source === "ops" ? "Scored in the ops tool (My Coffee Chats)" : "Imported from the Google Form"}
+                            className={`ml-1.5 rounded px-1.5 py-0.5 text-[10px] ${e.source === "ops" ? "bg-sky-50 text-sky-700" : "bg-muted text-muted-foreground"}`}
+                          >
+                            {e.source === "ops" ? "Ops" : "Form"}
+                          </span>
+                        </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{e.chat_date ?? "—"}</td>
                         <td className="px-4 py-3">
                           {e.score !== null ? (
                             <span className={`inline-block font-semibold text-sm px-2 py-0.5 rounded ${
-                              e.score >= 4 ? "bg-green-100 text-green-800"
-                              : e.score >= 3 ? "bg-yellow-100 text-yellow-800"
+                              e.score >= 2.5 ? "bg-green-100 text-green-800"
+                              : e.score >= 2 ? "bg-yellow-100 text-yellow-800"
                               : "bg-red-100 text-red-800"
                             }`}>{e.score}</span>
                           ) : "—"}

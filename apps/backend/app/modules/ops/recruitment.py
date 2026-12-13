@@ -1019,6 +1019,7 @@ class EvaluationPublic(BaseModel):
     chat_date: str | None
     score: float | None
     comments: str | None
+    source: str = "form"  # "form" (Google Form import) or "ops" (written in My Coffee Chats)
     model_config = {"from_attributes": True}
 
 
