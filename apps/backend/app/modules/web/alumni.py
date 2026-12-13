@@ -40,6 +40,7 @@ def _view(alum: Alumnus) -> StayInTouchView:
         personal_email=alum.personal_email,
         current_company=alum.current_company,
         current_title=alum.current_title,
+        current_industry=alum.current_industry,
         location=alum.location,
         linkedin_url=alum.linkedin_url,
     )
@@ -65,6 +66,8 @@ async def submit_stay_in_touch(
     alum = await _by_token(db, body.token)
     alum.personal_email = body.personal_email
     apply_work_change(alum, body.current_company, body.current_title)
+    if body.current_industry:
+        alum.current_industry = body.current_industry
     alum.location = body.location
     if body.linkedin_url:
         alum.linkedin_url = body.linkedin_url

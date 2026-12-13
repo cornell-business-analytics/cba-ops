@@ -9,6 +9,7 @@ type Info = {
   personal_email: string | null;
   current_company: string | null;
   current_title: string | null;
+  current_industry: string | null;
   location: string | null;
   linkedin_url: string | null;
 };
@@ -50,6 +51,7 @@ export function StayInTouchForm({ token }: { token: string }) {
           personal_email: value("personal_email"),
           current_title: value("current_title"),
           current_company: value("current_company"),
+          current_industry: value("current_industry"),
           location: value("location"),
           linkedin_url: value("linkedin_url"),
         }),
@@ -141,10 +143,28 @@ export function StayInTouchForm({ token }: { token: string }) {
             <input id="current_company" name="current_company" defaultValue={info?.current_company ?? ""} className={inputClass} />
           </div>
           <div>
+            <label htmlFor="current_industry" className="block text-sm font-medium text-cba-dark">
+              Industry <span className="font-normal text-gray-400">(optional)</span>
+            </label>
+            <input
+              id="current_industry"
+              name="current_industry"
+              list="industries"
+              placeholder="e.g. Consulting, Finance, Tech"
+              defaultValue={info?.current_industry ?? ""}
+              className={inputClass}
+            />
+            <datalist id="industries">
+              {["Consulting", "Finance", "Quant trading", "Tech", "Data science", "Product", "Healthcare", "Consumer", "Government", "Startup", "Grad school"].map((i) => (
+                <option key={i} value={i} />
+              ))}
+            </datalist>
+          </div>
+          <div>
             <label htmlFor="location" className="block text-sm font-medium text-cba-dark">
               City <span className="font-normal text-gray-400">(optional)</span>
             </label>
-            <input id="location" name="location" placeholder="New York, NY" defaultValue={info?.location ?? ""} className={inputClass} />
+            <input id="location" name="location" placeholder="City, State (e.g. New York, NY)" defaultValue={info?.location ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="linkedin_url" className="block text-sm font-medium text-cba-dark">

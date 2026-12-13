@@ -19,6 +19,7 @@ export interface Alumnus {
   personal_email: string | null;
   current_company: string | null;
   current_title: string | null;
+  current_industry: string | null;
   location: string | null;
   linkedin_url: string | null;
   notes: string | null;
