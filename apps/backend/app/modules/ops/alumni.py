@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -231,6 +232,25 @@ async def update_alumnus(
         setattr(alum, field, value)
     await db.commit()
     return alum
+
+
+class BulkChecked(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=2000)
+
+
+@router.post("/linkedin-checked", response_model=dict)
+async def mark_many_linkedin_checked(
+    body: BulkChecked,
+    _: User = Depends(require_role(UserRole.director)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Mark several alumni's LinkedIn as checked at once."""
+    now = datetime.now(timezone.utc)
+    alumni = (await db.execute(select(Alumnus).where(Alumnus.id.in_(body.ids)))).scalars().all()
+    for alum in alumni:
+        alum.linkedin_checked_at = now
+    await db.commit()
+    return {"updated": len(alumni)}
 
 
 @router.post("/{alumnus_id}/linkedin-checked", response_model=AlumnusPublic)
