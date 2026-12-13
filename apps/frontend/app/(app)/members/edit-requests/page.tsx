@@ -107,9 +107,9 @@ export default function EditRequestsPage() {
       </div>
 
       {isLoading ? (
-        <SkeletonRows rows={4} className="rounded-lg border bg-white" />
+        <SkeletonRows rows={4} className="rounded-lg border bg-card" />
       ) : requests.length === 0 ? (
-        <div className="rounded-lg border bg-white p-12 text-center">
+        <div className="rounded-lg border bg-card p-12 text-center">
           <Clock className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
           <p className="text-sm text-muted-foreground">
             {filter === "pending" ? "No pending requests." : "No requests found."}
@@ -122,7 +122,7 @@ export default function EditRequestsPage() {
             const note = noteInputs[req.id] ?? "";
 
             return (
-              <div key={req.id} className={`rounded-lg border bg-white overflow-hidden ${
+              <div key={req.id} className={`rounded-lg border bg-card overflow-hidden ${
                 req.status === "pending" ? "border-amber-200" : ""
               }`}>
                 {/* Header */}

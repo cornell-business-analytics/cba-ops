@@ -119,7 +119,7 @@ export default function AccessPage() {
             </Button>
           </div>
 
-          <div className="rounded-lg border bg-white overflow-hidden">
+          <div className="rounded-lg border bg-card overflow-hidden">
             {loadingEmails ? (
               <SkeletonRows />
             ) : allowedEmails.length === 0 ? (
@@ -159,7 +159,7 @@ export default function AccessPage() {
         </TabsContent>
 
         <TabsContent value="roles" className="space-y-4 mt-4">
-          <div className="rounded-lg border bg-white overflow-hidden">
+          <div className="rounded-lg border bg-card overflow-hidden">
             {loadingUsers ? (
               <SkeletonRows />
             ) : (

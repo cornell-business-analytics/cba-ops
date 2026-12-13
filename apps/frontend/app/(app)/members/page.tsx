@@ -337,7 +337,7 @@ export default function MembersPage() {
         </div>
       </div>
 
-      <div className="rounded-lg border bg-white overflow-hidden">
+      <div className="rounded-lg border bg-card overflow-hidden">
         {isLoading ? (
           <SkeletonRows />
         ) : (
@@ -352,7 +352,7 @@ export default function MembersPage() {
             <h2 className="text-sm font-semibold">Abroad</h2>
             <span className="text-xs text-muted-foreground">{abroad.length}</span>
           </div>
-          <div className="rounded-lg border bg-white overflow-hidden">{renderTable(abroad, true)}</div>
+          <div className="rounded-lg border bg-card overflow-hidden">{renderTable(abroad, true)}</div>
         </section>
       )}
 
@@ -367,7 +367,7 @@ export default function MembersPage() {
               <Link href="/alumni" className="underline hover:text-foreground">Graduates are in Alumni</Link>.
             </span>
           </div>
-          <div className="rounded-lg border bg-white overflow-hidden opacity-80">{renderTable(inactive)}</div>
+          <div className="rounded-lg border bg-card overflow-hidden opacity-80">{renderTable(inactive)}</div>
         </section>
       )}
 

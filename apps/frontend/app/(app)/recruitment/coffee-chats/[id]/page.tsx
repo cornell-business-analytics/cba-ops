@@ -686,7 +686,7 @@ export default function CycleDetailPage() {
           </div>
         )}
 
-        <div className="rounded-lg border bg-white overflow-x-auto">
+        <div className="rounded-lg border bg-card overflow-x-auto">
         {isLoading ? (
           <SkeletonRows />
         ) : applicants.length === 0 ? (
@@ -859,7 +859,7 @@ export default function CycleDetailPage() {
               />
             </div>
           </div>
-          <div className="rounded-lg border bg-white overflow-x-auto">
+          <div className="rounded-lg border bg-card overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/50">
                 <tr>
@@ -958,7 +958,7 @@ export default function CycleDetailPage() {
               </p>
             </div>
           ) : (
-            <div className="rounded-lg border bg-white overflow-x-auto">
+            <div className="rounded-lg border bg-card overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50">
                   <tr>

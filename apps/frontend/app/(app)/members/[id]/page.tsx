@@ -403,7 +403,7 @@ export default function MemberProfilePage() {
 
       {/* Focal point picker */}
       {adjustingCrop && membership.headshot_url && (
-        <div className="rounded-lg border bg-white p-4 space-y-2">
+        <div className="rounded-lg border bg-card p-4 space-y-2">
           <p className="text-sm font-semibold">Adjust crop</p>
           <p className="text-xs text-muted-foreground">Click anywhere on the photo to set where it centers in the card.</p>
           <div
@@ -442,7 +442,7 @@ export default function MemberProfilePage() {
 
       {/* Profile form */}
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <div className="rounded-lg border bg-white p-4 space-y-4">
+        <div className="rounded-lg border bg-card p-4 space-y-4">
           <h2 className="text-sm font-semibold">Profile</h2>
           <div className="grid grid-cols-2 gap-4">
             {EDIT_FIELDS.map(({ key, label, multiline }) => (
@@ -489,7 +489,7 @@ export default function MemberProfilePage() {
 
         {/* Active status — directors+ */}
         {canDirectEdit && (
-          <div className="rounded-lg border bg-white p-4 flex items-center justify-between">
+          <div className="rounded-lg border bg-card p-4 flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold">Member status</p>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -504,7 +504,7 @@ export default function MemberProfilePage() {
               }`}
             >
               <span
-                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                className={`inline-block h-4 w-4 rounded-full bg-card shadow transition-transform ${
                   membership.is_active ? "translate-x-6" : "translate-x-1"
                 }`}
               />
@@ -514,7 +514,7 @@ export default function MemberProfilePage() {
 
         {/* Hide from website — directors+ */}
         {canDirectEdit && (
-          <div className="rounded-lg border bg-white p-4 flex items-center justify-between">
+          <div className="rounded-lg border bg-card p-4 flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold">Hide from website</p>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -533,7 +533,7 @@ export default function MemberProfilePage() {
               }`}
             >
               <span
-                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                className={`inline-block h-4 w-4 rounded-full bg-card shadow transition-transform ${
                   membership.website_role === "hidden" ? "translate-x-6" : "translate-x-1"
                 }`}
               />
@@ -543,7 +543,7 @@ export default function MemberProfilePage() {
 
         {/* Website section — eboard only */}
         {isEboard && (
-          <div className="rounded-lg border bg-white p-4 space-y-2">
+          <div className="rounded-lg border bg-card p-4 space-y-2">
             <h2 className="text-sm font-semibold">Website</h2>
             <p className="text-xs text-muted-foreground">Controls which section this member appears in on the public team page. Independent of their ops tool role.</p>
             <div className="flex items-center gap-3 pt-1">
@@ -578,7 +578,7 @@ export default function MemberProfilePage() {
 
         {/* Delete — eboard only */}
         {isEboard && (
-          <div className="rounded-lg border border-destructive/30 bg-white p-4 space-y-2">
+          <div className="rounded-lg border border-destructive/30 bg-card p-4 space-y-2">
             <h2 className="text-sm font-semibold text-destructive">Danger zone</h2>
             {confirmDelete ? (
               <div className="flex items-center gap-3">
@@ -631,7 +631,7 @@ export default function MemberProfilePage() {
 
       {cropSrc && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-sm overflow-hidden">
+          <div className="bg-card rounded-xl shadow-xl w-full max-w-sm overflow-hidden">
             <div className="px-4 py-3 border-b">
               <p className="font-semibold text-sm">Crop headshot</p>
               <p className="text-xs text-muted-foreground mt-0.5">Drag to reposition · pinch or use slider to zoom</p>
@@ -670,7 +670,7 @@ export default function MemberProfilePage() {
 
       {/* Pending edit requests (directors only) */}
       {isDirectorOrAbove && memberEditRequests.length > 0 && (
-        <div className="rounded-lg border bg-white overflow-hidden">
+        <div className="rounded-lg border bg-card overflow-hidden">
           <div className="px-4 py-3 border-b">
             <h2 className="text-sm font-semibold">Edit Requests</h2>
           </div>

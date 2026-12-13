@@ -103,7 +103,7 @@ export default function RecruitmentStepsPage() {
         <form onSubmit={handleSubmit((d) => save.mutate(d))} className="space-y-4">
           <ol className="space-y-3">
             {fields.map((field, i) => (
-              <li key={field.id} className="flex gap-3 items-start rounded-lg border bg-white p-4">
+              <li key={field.id} className="flex gap-3 items-start rounded-lg border bg-card p-4">
                 <div className="flex-1 space-y-2">
                   <div className="flex gap-2">
                     <div className="space-y-1 w-20 flex-shrink-0">

@@ -9,7 +9,7 @@ export default function AppLoading() {
         <Skeleton className="h-6 w-48" />
         <Skeleton className="h-3.5 w-32" />
       </div>
-      <div className="rounded-lg border bg-white overflow-hidden">
+      <div className="rounded-lg border bg-card overflow-hidden">
         <SkeletonRows rows={8} />
       </div>
     </div>
