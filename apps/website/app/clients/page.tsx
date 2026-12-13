@@ -35,6 +35,10 @@ const services = [
     title: "Process Optimization",
     desc: "Identify bottlenecks and inefficiencies using data-driven process analysis.",
   },
+  {
+    title: "Software Consulting",
+    desc: "We design and build custom software, from internal tools and web apps to data pipelines and automation.",
+  },
 ];
 
 const pastClients = [
@@ -180,12 +184,10 @@ export default async function ClientsPage() {
       <section className="container-section py-16" aria-label="Services">
         <h2 className="text-3xl font-bold text-cba-dark">What we offer</h2>
         <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-6">
-          {services.map(({ title, desc }, i) => (
+          {services.map(({ title, desc }) => (
             <div
               key={title}
-              className={`rounded-lg border border-gray-200 p-6 lg:col-span-2${
-                i === 3 ? " lg:col-start-2" : i === 4 ? " lg:col-start-4" : ""
-              }`}
+              className="rounded-lg border border-gray-200 p-6 lg:col-span-2"
             >
               <h3 className="font-semibold text-cba-dark">{title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-gray-600">{desc}</p>
