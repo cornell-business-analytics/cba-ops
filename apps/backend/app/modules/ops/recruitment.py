@@ -367,12 +367,18 @@ async def list_cycles(
         select(RecruitmentCycle).order_by(RecruitmentCycle.created_at.desc())
     )
     cycles = result.scalars().all()
+    # One grouped count instead of loading every applicant row per cycle.
+    counts = dict(
+        (
+            await db.execute(
+                select(CoffeeChatApplicant.cycle_id, func.count())
+                .group_by(CoffeeChatApplicant.cycle_id)
+            )
+        ).all()
+    )
     out = []
     for c in cycles:
-        count_result = await db.execute(
-            select(CoffeeChatApplicant).where(CoffeeChatApplicant.cycle_id == c.id)
-        )
-        count = len(count_result.scalars().all())
+        count = counts.get(c.id, 0)
         out.append(CyclePublic(
             id=c.id, name=c.name, sheet_id=c.sheet_id,
             sender_name=c.sender_name, sender_title=c.sender_title,

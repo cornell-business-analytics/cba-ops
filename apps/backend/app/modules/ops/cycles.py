@@ -724,6 +724,15 @@ async def import_candidates(
     imported = updated = skipped = headshots_downloaded = 0
     headshot_errors: list[str] = []
 
+    # Load this cycle's candidates once instead of one query per sheet row.
+    existing_by_netid: dict[str, Candidate] = {
+        c.net_id: c
+        for c in (
+            await db.execute(select(Candidate).where(Candidate.cycle_id == cycle_id))
+        ).scalars()
+        if c.net_id
+    }
+
     for i, row in enumerate(rows[1:], start=1):
         netid_raw = val(row, col_indices["netid"]).lower().split("@")[0]
         if not netid_raw:
@@ -731,13 +740,7 @@ async def import_candidates(
             continue
 
         # Look for existing candidate by net_id in this cycle
-        existing_result = await db.execute(
-            select(Candidate).where(
-                Candidate.cycle_id == cycle_id,
-                Candidate.net_id == netid_raw,
-            )
-        )
-        candidate = existing_result.scalar_one_or_none()
+        candidate = existing_by_netid.get(netid_raw)
 
         college_raw = val(row, col_indices["college"])
         college_list = [v.strip() for v in college_raw.split(",") if v.strip()] if college_raw else []
