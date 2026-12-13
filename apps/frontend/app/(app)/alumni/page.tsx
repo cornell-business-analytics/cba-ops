@@ -181,7 +181,6 @@ export default function AlumniPage() {
     return { byState, topStates, abroadList, abroadTotal: abroadList.reduce((n, [, c]) => n + c, 0), unknown, keyOf };
   }, [alumni]);
   const reached = alumni.filter((a) => a.personal_email).length;
-  const employed = alumni.filter((a) => a.current_company).length;
 
   const q = search.trim().toLowerCase();
   const rows = alumni.filter(
@@ -244,7 +243,7 @@ export default function AlumniPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat
           label="Alumni"
           value={isLoading ? <Skeleton className="h-8 w-12" /> : alumni.length}
@@ -263,11 +262,6 @@ export default function AlumniPage() {
           hint={`Not checked in ${STALE_DAYS / 30}+ months`}
           onClick={() => setView(view === "check" ? "all" : "check")}
           active={view === "check"}
-        />
-        <Stat
-          label="Top employer"
-          value={isLoading ? <Skeleton className="h-8 w-24" /> : <span className="block truncate text-lg leading-8">{employers[0]?.[0] ?? "—"}</span>}
-          hint={employers.length ? `${employed} with a job on file · ${employers.length} companies` : "No jobs on file yet"}
         />
       </div>
 
