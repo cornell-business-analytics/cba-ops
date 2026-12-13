@@ -68,6 +68,8 @@ make bootstrap   # pnpm install + uv sync + start Postgres/Redis in Docker + run
 make dev         # run everything: frontend :3000, website :3001, backend :8000
 ```
 
+Local Docker runs the same versions as production (Postgres 18, Redis 8). If you previously ran the old Postgres 16 setup, the first `make bootstrap` creates a fresh database volume; your old one is left untouched and can be removed with `docker volume ls` and then `docker volume rm`.
+
 Or start one app at a time:
 
 ```bash
