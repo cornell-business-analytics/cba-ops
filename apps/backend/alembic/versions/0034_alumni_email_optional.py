@@ -1,13 +1,13 @@
 """Alumni: Cornell email optional (people added by CSV import may not have one)
 
-Revision ID: 0034_alumni_cornell_email_optional
+Revision ID: 0034_alumni_email_optional
 Revises: 0033_alumni
 Create Date: 2026-12-13
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0034_alumni_cornell_email_optional"
+revision = "0034_alumni_email_optional"
 down_revision = "0033_alumni"
 branch_labels = None
 depends_on = None
