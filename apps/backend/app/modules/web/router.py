@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload
 
 from app.core.config import settings
 from app.db.session import get_db
@@ -113,7 +113,7 @@ async def get_member(
     result = await db.execute(
         select(Membership)
         .where(Membership.user_id == member_id, Membership.is_active == True)
-        .options(selectinload(Membership.user), selectinload(Membership.cohort))
+        .options(joinedload(Membership.user), joinedload(Membership.cohort))
         .order_by(Membership.display_order)
         .limit(1)
     )
@@ -152,7 +152,7 @@ async def get_members(
     result = await db.execute(
         select(Membership)
         .where(Membership.is_active == True)
-        .options(selectinload(Membership.user), selectinload(Membership.cohort))
+        .options(joinedload(Membership.user), joinedload(Membership.cohort))
         .order_by(Membership.display_order)
     )
     memberships = result.scalars().all()

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.middleware import limiter
 from app.db.base import Base
-from app.db.session import get_db
+from app.db.session import get_db, get_write_db
 from app.main import app
 from app.models.contact import ContactMessage
 from app.modules.web import contact as contact_module
@@ -34,6 +34,7 @@ async def client(session, monkeypatch):
         yield session
 
     app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_write_db] = override_db
     monkeypatch.setattr(limiter, "enabled", False)  # no Redis in unit tests
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac

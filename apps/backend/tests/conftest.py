@@ -6,7 +6,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.db.base import Base
-from app.db.session import get_db
+from app.db.session import get_db, get_write_db
 from app.main import app
 from app.models.audit_log import AuditLog
 from app.models.design_request import DesignRequest
@@ -106,6 +106,7 @@ async def _role_clients(db_session: AsyncSession):
         return users_by_header[x_test_user]
 
     app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_write_db] = override_db
     app.dependency_overrides[get_current_user] = override_user
 
     transport = ASGITransport(app=app)

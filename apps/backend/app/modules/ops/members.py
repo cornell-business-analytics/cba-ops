@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload
 
 from app.core.config import settings
 from app.db.session import get_db
@@ -57,7 +57,7 @@ async def list_members(
     _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    query = select(Membership).options(selectinload(Membership.user))
+    query = select(Membership).options(joinedload(Membership.user))
     if active_only:
         query = query.where(Membership.is_active == True)
     if cohort_id:
@@ -154,7 +154,7 @@ async def get_membership(
 ):
     result = await db.execute(
         select(Membership)
-        .options(selectinload(Membership.user))
+        .options(joinedload(Membership.user))
         .where(Membership.id == membership_id)
     )
     m = result.scalar_one_or_none()
@@ -176,7 +176,7 @@ async def update_membership(
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Membership).options(selectinload(Membership.user)).where(Membership.id == membership_id)
+        select(Membership).options(joinedload(Membership.user)).where(Membership.id == membership_id)
     )
     membership = result.scalar_one_or_none()
     if not membership:

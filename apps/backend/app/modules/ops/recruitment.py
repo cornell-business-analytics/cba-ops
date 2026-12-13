@@ -16,11 +16,11 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.core.config import settings
 from app.core.security import create_oauth_state, verify_oauth_state
-from app.db.session import get_db
+from app.db.session import get_db, get_write_db
 from app.models.membership import Membership
 from app.models.recruitment import CoffeeChatApplicant, CoffeeChatEvaluation, CycleParticipant, GmailToken, RecruitmentCycle
 from app.models.user import User, UserRole
@@ -244,7 +244,7 @@ async def gmail_auth_url(current_user: User = Depends(require_role(UserRole.dire
 
 
 @router.get("/gmail-callback")
-async def gmail_callback(code: str = Query(...), state: str = Query(default=""), db: AsyncSession = Depends(get_db)):
+async def gmail_callback(code: str = Query(...), state: str = Query(default=""), db: AsyncSession = Depends(get_write_db)):
     # This endpoint is unauthenticated (Google redirects the browser here), so the only
     # thing tying the callback to a user is `state`. Trust it only if we signed it.
     subject = verify_oauth_state(state, GMAIL_OAUTH_PURPOSE)
@@ -367,12 +367,18 @@ async def list_cycles(
         select(RecruitmentCycle).order_by(RecruitmentCycle.created_at.desc())
     )
     cycles = result.scalars().all()
+    # One grouped count instead of loading every applicant row per cycle.
+    counts = dict(
+        (
+            await db.execute(
+                select(CoffeeChatApplicant.cycle_id, func.count())
+                .group_by(CoffeeChatApplicant.cycle_id)
+            )
+        ).all()
+    )
     out = []
     for c in cycles:
-        count_result = await db.execute(
-            select(CoffeeChatApplicant).where(CoffeeChatApplicant.cycle_id == c.id)
-        )
-        count = len(count_result.scalars().all())
+        count = counts.get(c.id, 0)
         out.append(CyclePublic(
             id=c.id, name=c.name, sheet_id=c.sheet_id,
             sender_name=c.sender_name, sender_title=c.sender_title,
@@ -653,7 +659,7 @@ async def list_applicants(
 ):
     result = await db.execute(
         select(CoffeeChatApplicant)
-        .options(selectinload(CoffeeChatApplicant.paired_membership).selectinload(Membership.user))
+        .options(selectinload(CoffeeChatApplicant.paired_membership).joinedload(Membership.user))
         .where(CoffeeChatApplicant.cycle_id == cycle_id, CoffeeChatApplicant.is_deleted == False)
         .order_by(CoffeeChatApplicant.created_at.desc())
     )
@@ -814,7 +820,7 @@ async def send_pairing_email(
 ):
     result = await db.execute(
         select(CoffeeChatApplicant)
-        .options(selectinload(CoffeeChatApplicant.paired_membership).selectinload(Membership.user))
+        .options(selectinload(CoffeeChatApplicant.paired_membership).joinedload(Membership.user))
         .where(CoffeeChatApplicant.id == applicant_id, CoffeeChatApplicant.cycle_id == cycle_id)
     )
     applicant = result.scalar_one_or_none()
@@ -874,7 +880,7 @@ async def send_all_pairing_emails(
 
     paired_result = await db.execute(
         select(CoffeeChatApplicant)
-        .options(selectinload(CoffeeChatApplicant.paired_membership).selectinload(Membership.user))
+        .options(selectinload(CoffeeChatApplicant.paired_membership).joinedload(Membership.user))
         .where(
             CoffeeChatApplicant.cycle_id == cycle_id,
             CoffeeChatApplicant.pairing_status == "paired",
@@ -1183,7 +1189,7 @@ async def list_exclusions(
     result = await db.execute(
         select(CycleParticipant)
         .where(CycleParticipant.cycle_id == cycle_id)
-        .options(selectinload(CycleParticipant.membership).selectinload(Membership.user))
+        .options(selectinload(CycleParticipant.membership).joinedload(Membership.user))
         .order_by(CycleParticipant.created_at)
     )
     rows = result.scalars().all()
@@ -1441,7 +1447,7 @@ async def auto_pair(
     member_result = await db.execute(
         select(Membership)
         .where(Membership.is_active == True)
-        .options(selectinload(Membership.user))
+        .options(joinedload(Membership.user))
     )
     all_members = member_result.scalars().all()
 
