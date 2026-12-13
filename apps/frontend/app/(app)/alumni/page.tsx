@@ -126,6 +126,7 @@ export default function AlumniPage() {
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("all");
   const [view, setView] = useState<"all" | "check" | "no_email">("all");
+  const [confirmBulk, setConfirmBulk] = useState(false);
   const [company, setCompany] = useState<string | null>(null);
   const [industry, setIndustry] = useState("all");
   const [place, setPlace] = useState<string | null>(null); // a US state code, "abroad", or "unknown"
@@ -194,6 +195,15 @@ export default function AlumniPage() {
         [a.name, a.personal_email, a.cornell_email, a.current_company, a.current_title, a.location, a.last_role_title]
           .some((v) => (v ?? "").toLowerCase().includes(q))),
   );
+  const qc = useQueryClient();
+  const bulkChecked = useMutation({
+    mutationFn: (ids: string[]) => api.post<{ updated: number }>("/ops/v1/alumni/linkedin-checked", { ids }),
+    onSuccess: async (r) => {
+      toast.success(`Marked ${r.updated} LinkedIn${r.updated === 1 ? "" : "s"} as checked`);
+      setConfirmBulk(false);
+      await qc.invalidateQueries({ queryKey: ["alumni"] });
+    },
+  });
   const filtering = !!q || classFilter !== "all" || view !== "all" || !!company || industry !== "all" || !!place;
 
   function exportCsv() {
@@ -241,16 +251,9 @@ export default function AlumniPage() {
           hint={classes.length ? `Classes of ${classes[classes.length - 1]}–${classes[0]}` : "No one yet"}
         />
         <Stat
-          label="Reachable"
-          value={isLoading ? <Skeleton className="h-8 w-16" /> : <>{reached}<span className="text-base font-normal text-muted-foreground"> / {alumni.length}</span></>}
-          hint={
-            <span className="block h-1.5 w-full overflow-hidden rounded-full bg-muted mt-1.5">
-              <span
-                className="block h-full rounded-full bg-[#1a7a3c] transition-all"
-                style={{ width: `${alumni.length ? (reached / alumni.length) * 100 : 0}%` }}
-              />
-            </span>
-          }
+          label="Personal emails"
+          value={isLoading ? <Skeleton className="h-8 w-16" /> : reached}
+          hint="Everyone else: reach out on LinkedIn"
           onClick={() => setView(view === "no_email" ? "all" : "no_email")}
           active={view === "no_email"}
         />
@@ -379,6 +382,21 @@ export default function AlumniPage() {
             </button>
           ))}
         </div>
+        {view === "check" && rows.length > 0 && (
+          confirmBulk ? (
+            <span className="flex items-center gap-2 text-xs">
+              <span className="text-muted-foreground">Mark all {rows.length} shown as checked today?</span>
+              <Button size="sm" className="h-7" loading={bulkChecked.isPending} onClick={() => bulkChecked.mutate(rows.map((a) => a.id))}>
+                Yes, mark checked
+              </Button>
+              <Button size="sm" variant="ghost" className="h-7" onClick={() => setConfirmBulk(false)}>Cancel</Button>
+            </span>
+          ) : (
+            <Button size="sm" variant="outline" className="h-8" onClick={() => setConfirmBulk(true)}>
+              <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Mark all {rows.length} as checked
+            </Button>
+          )
+        )}
         {filtering && (
           <button
             className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"

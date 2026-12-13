@@ -432,3 +432,17 @@ async def test_import_keeps_industry_and_past_companies(ctx):
     assert alum["current_industry"] == "Consulting"
     listed = (await ctx["eboard"].get("/ops/v1/alumni")).json()
     assert [j["company"] for j in listed[0]["past_jobs"]] == ["Uber", "IBM"]
+
+
+async def test_mark_many_linkedin_checked(ctx):
+    [alum] = (
+        await ctx["eboard"].post(
+            "/ops/v1/alumni/graduate", json={"membership_ids": [str(ctx["m"].id)], "send_email": False}
+        )
+    ).json()
+    assert alum["linkedin_checked_at"] is None
+    r = await ctx["eboard"].post("/ops/v1/alumni/linkedin-checked", json={"ids": [alum["id"], str(uuid.uuid4())]})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"updated": 1}
+    listed = (await ctx["eboard"].get("/ops/v1/alumni")).json()
+    assert listed[0]["linkedin_checked_at"] is not None
