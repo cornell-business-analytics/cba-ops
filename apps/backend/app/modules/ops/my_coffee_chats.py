@@ -41,6 +41,8 @@ class MyCoffeeChat(BaseModel):
     fields_of_interest: str | None
     cycle_id: uuid.UUID
     cycle_name: str
+    cycle_active: bool
+    cycle_created_at: datetime
     pairing_status: str
     sent_at: datetime | None
     chat_outcome: str | None
@@ -125,19 +127,19 @@ async def list_my_coffee_chats(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Applicants paired with me in active recruitment cycles, with my evaluation if I've written one."""
+    """Applicants paired with me in every recruitment cycle, with my evaluation if I've written one.
+    Only active cycles can still be scored."""
     membership_ids = await _my_membership_ids(db, current_user)
     if not membership_ids:
         return []
     rows = (
         await db.execute(
-            select(CoffeeChatApplicant, RecruitmentCycle.name)
+            select(CoffeeChatApplicant, RecruitmentCycle)
             .join(RecruitmentCycle, RecruitmentCycle.id == CoffeeChatApplicant.cycle_id)
             .where(
                 CoffeeChatApplicant.paired_membership_id.in_(membership_ids),
                 CoffeeChatApplicant.pairing_status.in_(ASSIGNED),
                 CoffeeChatApplicant.is_deleted.is_(False),
-                RecruitmentCycle.is_active.is_(True),
             )
         )
     ).all()
@@ -147,26 +149,27 @@ async def list_my_coffee_chats(
     found = await find_evaluations(db, [(a, current_user.name) for a, _ in rows])
 
     out = []
-    for a, cycle_name in rows:
+    for a, cycle in rows:
         if a.chat_outcome == "cleared" and a.id not in found:
             continue  # eboard cleared it; nothing left to do
         e = found.get(a.id)
         out.append(
             MyCoffeeChat(
                 applicant_id=a.id, name=a.name, email=a.email, major=a.major, grad_date=a.grad_date,
-                fields_of_interest=a.fields_of_interest, cycle_id=a.cycle_id, cycle_name=cycle_name,
+                fields_of_interest=a.fields_of_interest, cycle_id=a.cycle_id, cycle_name=cycle.name,
+                cycle_active=cycle.is_active, cycle_created_at=cycle.created_at,
                 pairing_status=a.pairing_status, sent_at=a.sent_at, chat_outcome=a.chat_outcome,
                 evaluation=_to_eval(e) if e else None,
             )
         )
     # Still to do (oldest intro first), then done (most recently scored first),
-    # then the ones that never happened.
+    # then the ones that never happened or were never scored before their cycle closed.
     pending = sorted(
-        (c for c in out if c.evaluation is None and c.chat_outcome is None),
-        key=lambda c: (c.sent_at is None, c.sent_at or datetime.min),
+        (c for c in out if c.evaluation is None and c.chat_outcome is None and c.cycle_active),
+        key=lambda c: (c.sent_at is None, c.sent_at.timestamp() if c.sent_at else 0),
     )
     done = sorted((c for c in out if c.evaluation), key=lambda c: c.evaluation.updated_at, reverse=True)
-    skipped = [c for c in out if c.evaluation is None and c.chat_outcome is not None]
+    skipped = [c for c in out if c.evaluation is None and (c.chat_outcome is not None or not c.cycle_active)]
     return pending + done + skipped
 
 
@@ -220,6 +223,9 @@ async def _my_assigned(db: AsyncSession, user: User, applicant_id: uuid.UUID) ->
         or applicant.pairing_status not in ASSIGNED
     ):
         raise HTTPException(status_code=404, detail="That coffee chat isn't assigned to you.")
+    cycle = await db.get(RecruitmentCycle, applicant.cycle_id)
+    if cycle is None or not cycle.is_active:
+        raise HTTPException(status_code=409, detail="That recruitment cycle has closed.")
     return applicant
 
 

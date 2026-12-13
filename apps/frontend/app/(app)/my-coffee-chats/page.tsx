@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Coffee, Mail, Pencil, Undo2, UserX } from "lucide-react";
+import { CheckCircle2, ChevronRight, Coffee, Mail, Pencil, Undo2, UserX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,8 @@ interface MyCoffeeChat {
   fields_of_interest: string | null;
   cycle_id: string;
   cycle_name: string;
+  cycle_active: boolean;
+  cycle_created_at: string;
   pairing_status: "paired" | "sent";
   sent_at: string | null;
   chat_outcome: "no_chat" | "cleared" | null;
@@ -50,9 +52,17 @@ export default function MyCoffeeChatsPage() {
     queryFn: () => api.get("/ops/v1/my-coffee-chats"),
     enabled: !!session?.accessToken,
   });
-  const pending = chats.filter((c) => !c.evaluation && !c.chat_outcome);
-  const done = chats.filter((c) => c.evaluation);
-  const skipped = chats.filter((c) => !c.evaluation && c.chat_outcome);
+
+  // One section per recruitment cycle: active cycles first, then newest first.
+  const cycles = Object.values(
+    chats.reduce<Record<string, { id: string; name: string; active: boolean; created: string; chats: MyCoffeeChat[] }>>(
+      (acc, c) => {
+        (acc[c.cycle_id] ??= { id: c.cycle_id, name: c.cycle_name, active: c.cycle_active, created: c.cycle_created_at, chats: [] }).chats.push(c);
+        return acc;
+      },
+      {},
+    ),
+  ).sort((a, b) => Number(b.active) - Number(a.active) || b.created.localeCompare(a.created));
 
   return (
     <div className="p-6 space-y-6 max-w-4xl">
@@ -69,45 +79,85 @@ export default function MyCoffeeChatsPage() {
       ) : chats.length === 0 ? (
         <div className="rounded-lg border bg-white px-6 py-14 text-center">
           <Coffee className="mx-auto h-8 w-8 text-muted-foreground/50" />
-          <p className="mt-2 text-sm font-medium">No coffee chats assigned to you right now</p>
+          <p className="mt-2 text-sm font-medium">No coffee chats assigned to you yet</p>
           <p className="text-xs text-muted-foreground">When recruitment pairs you with an applicant, they&apos;ll show up here.</p>
         </div>
       ) : (
-        <>
-          <section className="space-y-3">
-            <h2 className="flex items-center gap-2 text-sm font-semibold">
-              To score
-              <span className="rounded-full bg-amber-100 px-2 text-xs font-medium text-amber-800">{pending.length}</span>
-            </h2>
-            {pending.length === 0 ? (
-              <p className="flex items-center gap-1.5 rounded-lg border bg-white px-4 py-3 text-sm text-muted-foreground">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" /> All caught up. Thanks!
-              </p>
-            ) : (
-              pending.map((c) => <ChatCard key={c.applicant_id} chat={c} />)
-            )}
-          </section>
+        <div className="space-y-3">
+          {cycles.map((cy) => <CycleSection key={cy.id} cycle={cy} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CycleSection({
+  cycle,
+}: {
+  cycle: { id: string; name: string; active: boolean; chats: MyCoffeeChat[] };
+}) {
+  const pending = cycle.chats.filter((c) => cycle.active && !c.evaluation && !c.chat_outcome);
+  const done = cycle.chats.filter((c) => c.evaluation);
+  const skipped = cycle.chats.filter((c) => !c.evaluation && (c.chat_outcome || !cycle.active));
+  // Open the cycles that still need something from you.
+  const [open, setOpen] = useState(cycle.active);
+
+  return (
+    <section className="rounded-lg border bg-white">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 px-4 py-3 text-left hover:bg-muted/30"
+      >
+        <ChevronRight className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} />
+        <span className="font-semibold">{cycle.name}</span>
+        {!cycle.active && <span className="text-xs text-muted-foreground">closed</span>}
+        <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+          {pending.length > 0 && (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800">{pending.length} to score</span>
+          )}
+          <span>{done.length} scored</span>
+          {skipped.length > 0 && <span>· {skipped.length} {cycle.active ? "didn't happen" : "not scored"}</span>}
+        </span>
+      </button>
+
+      {open && (
+        <div className="space-y-5 border-t bg-muted/10 p-4">
+          {cycle.active && (
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold">To score</h3>
+              {pending.length === 0 ? (
+                <p className="flex items-center gap-1.5 rounded-lg border bg-white px-4 py-3 text-sm text-muted-foreground">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600" /> All caught up. Thanks!
+                </p>
+              ) : (
+                pending.map((c) => <ChatCard key={c.applicant_id} chat={c} />)
+              )}
+            </div>
+          )}
 
           {done.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold">
                 Scored <span className="text-xs font-normal text-muted-foreground">{done.length}</span>
-              </h2>
+              </h3>
               {done.map((c) => <ChatCard key={c.applicant_id} chat={c} />)}
-            </section>
+            </div>
           )}
 
           {skipped.length > 0 && (
-            <section className="space-y-2">
-              <h2 className="flex items-center gap-2 text-sm font-semibold">
-                Didn&apos;t happen <span className="text-xs font-normal text-muted-foreground">{skipped.length}</span>
-              </h2>
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold">
+                {cycle.active ? "Didn't happen" : "Not scored"}{" "}
+                <span className="text-xs font-normal text-muted-foreground">{skipped.length}</span>
+              </h3>
               {skipped.map((c) => <SkippedRow key={c.applicant_id} chat={c} />)}
-            </section>
+            </div>
           )}
-        </>
+        </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -156,7 +206,6 @@ function ChatCard({ chat }: { chat: MyCoffeeChat }) {
           )}
         </div>
         <div className="flex items-center gap-2 text-xs">
-          <Badge variant="outline">{chat.cycle_name}</Badge>
           {chat.pairing_status === "paired" && <Badge variant="warning">Intro email not sent yet</Badge>}
           <a href={`mailto:${chat.email}`} className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">
             <Mail className="h-3.5 w-3.5" /> {chat.email}
@@ -170,7 +219,7 @@ function ChatCard({ chat }: { chat: MyCoffeeChat }) {
             <span className={`rounded px-2 py-0.5 text-sm font-semibold tabular-nums ${scoreColor(ev.score)}`}>{ev.score}</span>
           )}
           <p className="flex-1 whitespace-pre-line text-sm text-muted-foreground">{ev.comments ?? "—"}</p>
-          {ev.source === "ops" ? (
+          {!chat.cycle_active ? null : ev.source === "ops" ? (
             <Button size="sm" variant="ghost" className="h-7" onClick={() => setEditing(true)}>
               <Pencil className="h-3.5 w-3.5 mr-1" /> Edit
             </Button>
@@ -262,11 +311,13 @@ function SkippedRow({ chat }: { chat: MyCoffeeChat }) {
     <div className="flex items-center justify-between gap-3 rounded-lg border bg-white px-4 py-2.5 text-sm">
       <div className="min-w-0">
         <span className="font-medium">{chat.name}</span>
-        <span className="ml-2 text-xs text-muted-foreground">{chat.cycle_name} · no score needed</span>
+        <span className="ml-2 text-xs text-muted-foreground">
+          {chat.cycle_active ? "no score needed" : chat.chat_outcome === "no_chat" ? "didn't happen" : "never scored"}
+        </span>
       </div>
-      <Button size="sm" variant="ghost" className="h-7 text-muted-foreground" loading={undo.isPending} onClick={() => undo.mutate()}>
+      {chat.cycle_active && <Button size="sm" variant="ghost" className="h-7 text-muted-foreground" loading={undo.isPending} onClick={() => undo.mutate()}>
         <Undo2 className="h-3.5 w-3.5 mr-1" /> It did happen
-      </Button>
+      </Button>}
     </div>
   );
 }
