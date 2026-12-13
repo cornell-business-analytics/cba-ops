@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload  # noqa: I001 (kept separate to merge cleanly with #56)
 
 from app.core.config import settings
 from app.db.session import get_db
@@ -265,7 +266,7 @@ async def set_abroad(
 ):
     """Eboard only: mark a member as studying abroad (or back on campus)."""
     result = await db.execute(
-        select(Membership).options(selectinload(Membership.user)).where(Membership.id == membership_id)
+        select(Membership).options(joinedload(Membership.user)).where(Membership.id == membership_id)
     )
     m = result.scalar_one_or_none()
     if not m:
