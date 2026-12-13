@@ -7,7 +7,6 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from sqlalchemy.orm import joinedload  # noqa: I001 (kept separate to merge cleanly with #56)
 
 from app.core.config import settings
 from app.db.session import get_db
@@ -265,21 +264,19 @@ async def set_abroad(
     db: AsyncSession = Depends(get_db),
 ):
     """Eboard only: mark a member as studying abroad (or back on campus)."""
-    result = await db.execute(
-        select(Membership).options(joinedload(Membership.user)).where(Membership.id == membership_id)
-    )
-    m = result.scalar_one_or_none()
+    m = await db.get(Membership, membership_id)
     if not m:
         raise HTTPException(status_code=404, detail="Membership not found")
     m.is_abroad = body.is_abroad
     location = (body.abroad_location or "").strip()
     m.abroad_location = (location or None) if body.is_abroad else None
     await db.commit()
+    user = await db.get(User, m.user_id)
     return {
         **{c.key: getattr(m, c.key) for c in m.__table__.columns},
-        "user_name": m.user.name,
-        "user_email": m.user.email,
-        "user_role": m.user.role.value,
+        "user_name": user.name,
+        "user_email": user.email,
+        "user_role": user.role.value,
     }
 
 
