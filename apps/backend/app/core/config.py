@@ -30,8 +30,6 @@ class Settings(BaseSettings):
     # Public address of the club website, used in links emailed to people
     # (WEBSITE_URL above may be a Vercel deployment URL used for revalidation).
     PUBLIC_WEBSITE_URL: str = "https://cornellbusinessanalytics.org"
-    # Claude API key, used to read uploaded alumni CSVs. Import is disabled when unset.
-    ANTHROPIC_API_KEY: str = ""
 
     # CORS
     ALLOWED_ORIGINS: list[str] = [

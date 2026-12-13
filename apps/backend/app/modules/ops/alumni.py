@@ -16,16 +16,10 @@ from app.models.user import User, UserRole
 from app.modules.ops.deps import require_role
 from app.modules.ops.members import _revalidate_member
 from app.schemas.alumni import (
-    AlumnusImportRow,
     AlumnusPublic,
     AlumnusUpdate,
     GraduateRequest,
-    ImportPreview,
-    ImportPreviewRequest,
-    ImportPreviewRow,
-    ImportRequest,
 )
-from app.services import alumni_import
 from app.services.alumni_email import send_invite
 from app.services.alumni_work import apply_work_change, replace_past_jobs
 
@@ -127,84 +121,6 @@ async def graduate_members(
 
     # Take them off the public team page now rather than at the next cache expiry.
     await asyncio.gather(*(_revalidate_member(str(a.user_id)) for a in created))
-    return created
-
-
-def _match_key(name: str, grad_year: str | None) -> tuple[str, str]:
-    return (" ".join(name.lower().split()), (grad_year or "").strip())
-
-
-def _find_duplicate(row: AlumnusImportRow, by_email: dict, by_name: dict) -> Alumnus | None:
-    for email in (row.cornell_email, row.personal_email):
-        if email and email in by_email:
-            return by_email[email]
-    return by_name.get(_match_key(row.name, row.grad_year))
-
-
-async def _existing_index(db: AsyncSession) -> tuple[dict, dict]:
-    existing = (await db.execute(select(Alumnus))).scalars().all()
-    by_email: dict[str, Alumnus] = {}
-    by_name: dict[tuple[str, str], Alumnus] = {}
-    for a in existing:
-        for email in (a.cornell_email, a.personal_email):
-            if email:
-                by_email[email.lower()] = a
-        by_name[_match_key(a.name, a.grad_year)] = a
-    return by_email, by_name
-
-
-@router.post("/import/preview", response_model=ImportPreview)
-async def preview_import(
-    body: ImportPreviewRequest,
-    _: User = Depends(require_role(UserRole.eboard)),
-    db: AsyncSession = Depends(get_db),
-):
-    """Claude reads the CSV; nothing is saved. Rows that look like people already in
-    the database are flagged so they can be left out."""
-    rows, warnings = await alumni_import.parse_alumni_csv(body.csv_text)
-    by_email, by_name = await _existing_index(db)
-    out = []
-    for row in rows:
-        dup = _find_duplicate(row, by_email, by_name)
-        out.append(
-            ImportPreviewRow(
-                **row.model_dump(),
-                duplicate_of=dup.id if dup else None,
-                duplicate_name=dup.name if dup else None,
-            )
-        )
-    return ImportPreview(rows=out, warnings=warnings)
-
-
-@router.post("/import", response_model=list[AlumnusPublic], status_code=status.HTTP_201_CREATED)
-async def import_alumni(
-    body: ImportRequest,
-    _: User = Depends(require_role(UserRole.eboard)),
-    db: AsyncSession = Depends(get_db),
-):
-    """Save reviewed rows. Anyone already in the database (same email, or same name and
-    class) is skipped, so importing the same file twice is safe."""
-    by_email, by_name = await _existing_index(db)
-    now = datetime.now(timezone.utc)
-    created: list[Alumnus] = []
-    for row in body.rows:
-        if _find_duplicate(row, by_email, by_name):
-            continue
-        alum = Alumnus(
-            id=uuid.uuid4(),
-            graduated_at=now,
-            work_updated_at=now if (row.current_company or row.current_title) else None,
-            past_jobs=[],
-            **row.model_dump(exclude={"past_jobs"}),
-        )
-        replace_past_jobs(alum, row.past_jobs)
-        db.add(alum)
-        created.append(alum)
-        for email in (alum.cornell_email, alum.personal_email):
-            if email:
-                by_email[email] = alum
-        by_name[_match_key(alum.name, alum.grad_year)] = alum
-    await db.commit()
     return created
 
 
