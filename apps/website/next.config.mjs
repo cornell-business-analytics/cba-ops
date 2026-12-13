@@ -19,11 +19,11 @@ const nextConfig = {
     // have been re-encoded to match, so the optimizer has little left to do.
     // Serving them straight from the CDN costs nothing and cannot run out.
     //
-    // Trade-off: no automatic WebP/AVIF conversion and no responsive srcset, so
-    // mobile downloads the full-size asset. If the club moves to a Vercel plan
-    // with enough transformation quota, delete this line to turn optimization
-    // back on — nothing else depends on it.
-    unoptimized: true,
+    // Member headshots are resized by the backend asset proxy instead
+    // (/web/v1/assets/...?w=N, cached WebP), via a custom loader: responsive
+    // srcset with no Vercel quota cost. Everything else is served as-is.
+    loader: "custom",
+    loaderFile: "./lib/image-loader.ts",
     minimumCacheTTL: 2592000, // 30 days — transformed images are cached much longer
     remotePatterns: [
       {
