@@ -3,6 +3,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+import pytest
 import pytest_asyncio
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import JSONB
@@ -268,3 +269,132 @@ async def test_mark_linkedin_checked(ctx):
     assert r.status_code == 200 and r.json()["linkedin_checked_at"]
     r = await ctx["member"].post(f"/ops/v1/alumni/{alum['id']}/linkedin-checked")
     assert r.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# CSV import (Claude is faked; these test what we do with its answer)
+# ---------------------------------------------------------------------------
+
+from fastapi import HTTPException  # noqa: E402
+
+import app.services.alumni_import as alumni_import  # noqa: E402
+from app.schemas.alumni import AlumnusImportRow  # noqa: E402
+
+
+@pytest_asyncio.fixture
+async def fake_claude(monkeypatch):
+    calls = []
+
+    async def fake_parse(csv_text):
+        calls.append(csv_text)
+        return (
+            [
+                AlumnusImportRow(name="Jane  Smith", grad_year="2024", personal_email="Jane@Gmail.com",
+                                 current_company="Stripe", linkedin_url="linkedin.com/in/jane"),
+                AlumnusImportRow(name="Alex Senior", grad_year="2026"),
+            ],
+            ["Row 7 was skipped: no name."],
+        )
+
+    monkeypatch.setattr(alumni_import, "parse_alumni_csv", fake_parse)
+    return calls
+
+
+async def test_import_preview_flags_people_already_in_database(ctx, fake_claude):
+    await ctx["eboard"].post(
+        "/ops/v1/alumni/graduate", json={"membership_ids": [str(ctx["m"].id)], "send_email": False}
+    )
+    r = await ctx["eboard"].post("/ops/v1/alumni/import/preview", json={"csv_text": "name,year\nJane Smith,2024"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert fake_claude == ["name,year\nJane Smith,2024"]
+    assert body["warnings"] == ["Row 7 was skipped: no name."]
+    jane, alex = body["rows"]
+    assert jane["name"] == "Jane Smith" and jane["personal_email"] == "jane@gmail.com"
+    assert jane["duplicate_of"] is None
+    assert alex["duplicate_name"] == "Alex Senior"  # already graduated, same name + class
+    assert (await ctx["db"].execute(select(Alumnus).where(Alumnus.name == "Jane Smith"))).first() is None
+
+
+async def test_import_saves_rows_and_skips_duplicates(ctx):
+    rows = [
+        {"name": "Jane Smith", "grad_year": "2024", "personal_email": "jane@gmail.com", "current_company": "Stripe"},
+        {"name": "Sam Lee", "cornell_email": "SL1@cornell.edu"},
+    ]
+    r = await ctx["eboard"].post("/ops/v1/alumni/import", json={"rows": rows})
+    assert r.status_code == 201, r.text
+    assert sorted(a["name"] for a in r.json()) == ["Jane Smith", "Sam Lee"]
+    jane = next(a for a in r.json() if a["name"] == "Jane Smith")
+    assert jane["user_id"] is None and jane["work_updated_at"]
+
+    again = await ctx["eboard"].post("/ops/v1/alumni/import", json={"rows": rows + [{"name": "jane  smith", "grad_year": "2024"}]})
+    assert again.json() == []
+    assert len((await ctx["eboard"].get("/ops/v1/alumni")).json()) == 2
+
+
+async def test_imported_alum_without_cornell_email_cannot_be_emailed(ctx):
+    [alum] = (await ctx["eboard"].post("/ops/v1/alumni/import", json={"rows": [{"name": "No Email"}]})).json()
+    r = await ctx["eboard"].post(f"/ops/v1/alumni/{alum['id']}/resend")
+    assert "No Cornell email" in r.json()["invite_error"]
+    assert FakeGmail.sent == []
+
+
+async def test_only_eboard_imports(ctx, fake_claude):
+    for who in ("member", "pm", "director"):
+        h = {"X-Test-User": who}
+        assert (await ctx["member"].post("/ops/v1/alumni/import/preview", json={"csv_text": "x"}, headers=h)).status_code == 403
+        assert (await ctx["member"].post("/ops/v1/alumni/import", json={"rows": [{"name": "x"}]}, headers=h)).status_code == 403
+    assert fake_claude == []
+
+
+async def test_import_without_api_key_says_how_to_fix(ctx, monkeypatch):
+    monkeypatch.setattr(alumni_import.settings, "ANTHROPIC_API_KEY", "")
+    r = await ctx["eboard"].post("/ops/v1/alumni/import/preview", json={"csv_text": "name\nJane"})
+    assert r.status_code == 503
+    assert "ANTHROPIC_API_KEY" in r.json()["detail"]
+
+
+async def test_claude_answer_is_validated(monkeypatch):
+    """A malformed email from the model is blanked with a warning instead of failing the import."""
+    monkeypatch.setattr(alumni_import.settings, "ANTHROPIC_API_KEY", "test")
+
+    class Msg:
+        stop_reason = "end_turn"
+        content = [SimpleNamespace(type="text", text=__import__("json").dumps({
+            "alumni": [
+                {f: None for f in alumni_import._FIELDS} | {"name": "Ok Person", "grad_year": "2023"},
+                {f: None for f in alumni_import._FIELDS} | {"name": "Bad Email", "personal_email": "nope"},
+            ],
+            "warnings": [],
+        }))]
+
+    class Stream:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def get_final_message(self):
+            return Msg()
+
+    seen = {}
+
+    class FakeClient:
+        def __init__(self, **kw):
+            self.beta = SimpleNamespace(messages=SimpleNamespace(stream=self._stream))
+
+        def _stream(self, **kw):
+            seen.update(kw)
+            return Stream()
+
+    monkeypatch.setattr(alumni_import.anthropic, "AsyncAnthropic", FakeClient)
+    rows, warnings = await alumni_import.parse_alumni_csv("csv")
+    assert [r.name for r in rows] == ["Ok Person", "Bad Email"]
+    assert rows[1].personal_email is None
+    assert any("Bad Email" in w for w in warnings)
+    assert seen["model"] == "claude-opus-5-5"
+    assert seen["output_config"]["format"]["type"] == "json_schema"
+    with pytest.raises(HTTPException):
+        Msg.stop_reason = "max_tokens"
+        await alumni_import.parse_alumni_csv("csv")

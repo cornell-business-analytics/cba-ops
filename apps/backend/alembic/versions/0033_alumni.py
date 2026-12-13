@@ -21,7 +21,7 @@ def upgrade() -> None:
         sa.Column("user_id", UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, unique=True),
         sa.Column("membership_id", UUID(as_uuid=True), sa.ForeignKey("memberships.id", ondelete="SET NULL"), nullable=True),
         sa.Column("name", sa.String(255), nullable=False),
-        sa.Column("cornell_email", sa.String(255), nullable=False),
+        sa.Column("cornell_email", sa.String(255), nullable=True),
         sa.Column("grad_year", sa.String(20), nullable=True),
         sa.Column("last_role_title", sa.String(100), nullable=True),
         sa.Column("major", sa.String(200), nullable=True),

@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, CheckCircle2, Download, ExternalLink, GraduationCap, Linkedin, Mail, Search } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, Download, ExternalLink, FileSpreadsheet, GraduationCap, Linkedin, Mail, Search, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { SkeletonRows } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useApi } from "@/hooks/use-api";
@@ -69,6 +69,39 @@ function toCsv(rows: Alumnus[]): string {
   return [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
 }
 
+const AVATAR_PALETTE = [
+  "bg-rose-500", "bg-orange-500", "bg-amber-500", "bg-lime-600", "bg-emerald-600",
+  "bg-teal-600", "bg-sky-600", "bg-indigo-600", "bg-violet-600", "bg-fuchsia-600",
+];
+
+function Avatar({ name }: { name: string }) {
+  const initials = name.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase();
+  const color = AVATAR_PALETTE[(name.charCodeAt(0) + name.length) % AVATAR_PALETTE.length];
+  return (
+    <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white ${color}`}>
+      {initials}
+    </span>
+  );
+}
+
+function Stat({
+  label, value, hint, onClick, active,
+}: { label: string; value: React.ReactNode; hint?: React.ReactNode; onClick?: () => void; active?: boolean }) {
+  const Comp = onClick ? "button" : "div";
+  return (
+    <Comp
+      onClick={onClick}
+      className={`rounded-lg border bg-white px-4 py-3 text-left transition-colors ${
+        onClick ? "hover:border-foreground/30" : ""
+      } ${active ? "border-foreground/40 ring-1 ring-foreground/10" : ""}`}
+    >
+      <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</p>
+      <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
+      {hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}
+    </Comp>
+  );
+}
+
 export default function AlumniPage() {
   const api = useApi();
   const session = useAppSession();
@@ -79,6 +112,7 @@ export default function AlumniPage() {
   const [company, setCompany] = useState<string | null>(null);
   const [selected, setSelected] = useState<Alumnus | null>(null);
   const [graduateOpen, setGraduateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const { data: alumni = [], isLoading } = useQuery<Alumnus[]>({
     queryKey: ["alumni"],
@@ -98,6 +132,8 @@ export default function AlumniPage() {
     return [...counts.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
   }, [alumni]);
   const toCheck = alumni.filter(needsCheck).length;
+  const reached = alumni.filter((a) => a.personal_email).length;
+  const employed = alumni.filter((a) => a.current_company).length;
 
   const q = search.trim().toLowerCase();
   const rows = alumni.filter(
@@ -109,7 +145,7 @@ export default function AlumniPage() {
         [a.name, a.personal_email, a.cornell_email, a.current_company, a.current_title, a.location, a.last_role_title]
           .some((v) => (v ?? "").toLowerCase().includes(q))),
   );
-  const reached = alumni.filter((a) => a.personal_email).length;
+  const filtering = !!q || classFilter !== "all" || view !== "all" || !!company;
 
   function exportCsv() {
     const blob = new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" });
@@ -122,35 +158,74 @@ export default function AlumniPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="p-6 space-y-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold flex items-center gap-2">
-            <GraduationCap className="h-5 w-5" /> Alumni
-          </h1>
+          <h1 className="text-xl font-semibold">Alumni</h1>
           <p className="text-sm text-muted-foreground">
-            {alumni.length} alumni · {reached} with a personal email · {toCheck} due a LinkedIn check.
-            Internal only, never shown on the website.
+            Where CBA alumni are now and how to reach them. Internal only, never on the website.
           </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={rows.length === 0}>
-            <Download className="h-3.5 w-3.5 mr-1.5" /> Export CSV
+            <Download className="h-3.5 w-3.5 mr-1.5" /> Export
           </Button>
           {isEboard && (
-            <Button size="sm" onClick={() => setGraduateOpen(true)}>
-              <GraduationCap className="h-3.5 w-3.5 mr-1.5" /> Graduate a class
-            </Button>
+            <>
+              <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+                <Upload className="h-3.5 w-3.5 mr-1.5" /> Import CSV
+              </Button>
+              <Button size="sm" onClick={() => setGraduateOpen(true)}>
+                <GraduationCap className="h-3.5 w-3.5 mr-1.5" /> Graduate a class
+              </Button>
+            </>
           )}
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      {/* Stats */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat
+          label="Alumni"
+          value={isLoading ? <Skeleton className="h-8 w-12" /> : alumni.length}
+          hint={classes.length ? `Classes of ${classes[classes.length - 1]}–${classes[0]}` : "No one yet"}
+        />
+        <Stat
+          label="Reachable"
+          value={isLoading ? <Skeleton className="h-8 w-16" /> : <>{reached}<span className="text-base font-normal text-muted-foreground"> / {alumni.length}</span></>}
+          hint={
+            <span className="block h-1.5 w-full overflow-hidden rounded-full bg-muted mt-1.5">
+              <span
+                className="block h-full rounded-full bg-[#1a7a3c] transition-all"
+                style={{ width: `${alumni.length ? (reached / alumni.length) * 100 : 0}%` }}
+              />
+            </span>
+          }
+          onClick={() => setView(view === "no_email" ? "all" : "no_email")}
+          active={view === "no_email"}
+        />
+        <Stat
+          label="LinkedIn check due"
+          value={isLoading ? <Skeleton className="h-8 w-10" /> : <span className={toCheck ? "text-amber-600" : ""}>{toCheck}</span>}
+          hint={`Not checked in ${STALE_DAYS / 30}+ months`}
+          onClick={() => setView(view === "check" ? "all" : "check")}
+          active={view === "check"}
+        />
+        <Stat
+          label="Top employer"
+          value={isLoading ? <Skeleton className="h-8 w-24" /> : <span className="block truncate text-lg leading-8">{employers[0]?.[0] ?? "—"}</span>}
+          hint={employers.length ? `${employed} with a job on file · ${employers.length} companies` : "No jobs on file yet"}
+        />
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-72">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             className="pl-8"
-            placeholder="Search name, email, company, city…"
+            placeholder="Search name, company, city…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -162,14 +237,31 @@ export default function AlumniPage() {
             {classes.map((c) => <SelectItem key={c} value={c}>Class of {c}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Select value={view} onValueChange={(v) => setView(v as typeof view)}>
-          <SelectTrigger className="w-52"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Everyone</SelectItem>
-            <SelectItem value="check">Due a LinkedIn check ({toCheck})</SelectItem>
-            <SelectItem value="no_email">No personal email ({alumni.length - reached})</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex rounded-md border bg-white p-0.5 text-xs">
+          {([
+            ["all", "Everyone"],
+            ["check", `Check due · ${toCheck}`],
+            ["no_email", `No email · ${alumni.length - reached}`],
+          ] as const).map(([v, label]) => (
+            <button
+              key={v}
+              onClick={() => setView(v)}
+              className={`rounded px-2.5 py-1.5 transition-colors ${
+                view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {filtering && (
+          <button
+            className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            onClick={() => { setSearch(""); setClassFilter("all"); setView("all"); setCompany(null); }}
+          >
+            Clear filters
+          </button>
+        )}
       </div>
 
       {employers.length > 0 && (
@@ -177,35 +269,33 @@ export default function AlumniPage() {
           <span className="flex items-center gap-1 text-xs text-muted-foreground mr-1">
             <Building2 className="h-3.5 w-3.5" /> Where they work
           </span>
-          {employers.slice(0, 15).map(([name, n]) => (
+          {employers.slice(0, 12).map(([name, n]) => (
             <button
               key={name}
               onClick={() => setCompany(company === name ? null : name)}
               className={`rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
-                company === name ? "bg-foreground text-background" : "bg-white hover:bg-muted"
+                company === name ? "border-foreground bg-foreground text-background" : "bg-white hover:bg-muted"
               }`}
             >
-              {name} <span className="opacity-60">{n}</span>
+              {name} <span className="opacity-60 tabular-nums">{n}</span>
             </button>
           ))}
-          {company && (
-            <button className="text-xs text-muted-foreground underline ml-1" onClick={() => setCompany(null)}>
-              clear
-            </button>
-          )}
         </div>
       )}
 
+      {/* Table */}
       <div className="rounded-lg border bg-white overflow-hidden">
         {isLoading ? (
           <div className="p-4"><SkeletonRows /></div>
         ) : rows.length === 0 ? (
-          <div className="p-10 text-center text-sm text-muted-foreground">
-            {alumni.length === 0
-              ? isEboard
-                ? "No alumni yet. Use “Graduate a class”, or “Move to alumni” on a member's profile."
-                : "No alumni yet."
-              : "No alumni match your filters."}
+          <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
+            <GraduationCap className="h-8 w-8 text-muted-foreground/50" />
+            <p className="text-sm font-medium">{alumni.length === 0 ? "No alumni yet" : "No one matches these filters"}</p>
+            {alumni.length === 0 && isEboard && (
+              <p className="max-w-sm text-xs text-muted-foreground">
+                Graduate a class, use “Move to alumni” on a member&apos;s profile, or import an existing spreadsheet.
+              </p>
+            )}
           </div>
         ) : (
           <table className="w-full text-sm">
@@ -214,56 +304,74 @@ export default function AlumniPage() {
                 <th className="px-4 py-2.5 font-medium">Name</th>
                 <th className="px-4 py-2.5 font-medium">Class</th>
                 <th className="px-4 py-2.5 font-medium">Works at</th>
+                <th className="px-4 py-2.5 font-medium">Contact</th>
                 <th className="px-4 py-2.5 font-medium">LinkedIn</th>
-                <th className="px-4 py-2.5 font-medium">Personal email</th>
-                <th className="px-4 py-2.5 font-medium">Location</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {rows.map((a) => {
                 const s = contactStatus(a);
+                const stale = needsCheck(a);
                 return (
-                  <tr key={a.id} className="hover:bg-muted/20 cursor-pointer" onClick={() => setSelected(a)}>
-                    <td className="px-4 py-2.5 font-medium">
-                      {a.name}
-                      {a.last_role_title && (
-                        <span className="block text-xs font-normal text-muted-foreground">{a.last_role_title}</span>
+                  <tr key={a.id} className="group cursor-pointer transition-colors hover:bg-muted/30" onClick={() => setSelected(a)}>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <Avatar name={a.name} />
+                        <div className="min-w-0">
+                          <p className="font-medium leading-tight">{a.name}</p>
+                          <p className="truncate text-xs text-muted-foreground">{a.last_role_title ?? "Member"}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 tabular-nums text-muted-foreground">{a.grad_year ?? "—"}</td>
+                    <td className="px-4 py-3">
+                      {a.current_company || a.current_title ? (
+                        <div className="min-w-0">
+                          <p className="font-medium leading-tight">{a.current_company ?? "—"}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {[a.current_title, a.location].filter(Boolean).join(" · ") || "\u00a0"}
+                          </p>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Unknown</span>
                       )}
                     </td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{a.grad_year ?? "—"}</td>
-                    <td className="px-4 py-2.5">
-                      {job(a) || <span className="text-muted-foreground">—</span>}
-                      {a.past_jobs.length > 0 && (
-                        <span className="block text-xs text-muted-foreground">
-                          prev. {a.past_jobs[0].company ?? a.past_jobs[0].title}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <a
-                        href={linkedinHref(a)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 text-xs text-sky-700 hover:underline"
-                      >
-                        <Linkedin className="h-3.5 w-3.5" />
-                        {a.linkedin_url ? "Open" : "Find"}
-                      </a>
-                      <span className={`block text-xs ${needsCheck(a) ? "text-amber-600" : "text-muted-foreground"}`}>
-                        checked {ago(a.linkedin_checked_at)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5">
+                    <td className="px-4 py-3">
                       {a.personal_email ? (
-                        <a href={`mailto:${a.personal_email}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>
+                        <a
+                          href={`mailto:${a.personal_email}`}
+                          className="text-sm hover:underline"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           {a.personal_email}
                         </a>
                       ) : (
                         <Badge variant={s.variant}>{s.label}</Badge>
                       )}
                     </td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{a.location ?? "—"}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <a
+                          href={linkedinHref(a)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          title={a.linkedin_url ? "Open LinkedIn profile" : "Search LinkedIn"}
+                          className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs transition-colors ${
+                            a.linkedin_url
+                              ? "border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100"
+                              : "text-muted-foreground hover:bg-muted"
+                          }`}
+                        >
+                          {a.linkedin_url ? <Linkedin className="h-3.5 w-3.5" /> : <Search className="h-3 w-3" />}
+                          {a.linkedin_url ? "Profile" : "Find"}
+                        </a>
+                        <span className={`flex items-center gap-1 text-xs ${stale ? "text-amber-600" : "text-muted-foreground"}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${stale ? "bg-amber-500" : "bg-emerald-500"}`} />
+                          {a.linkedin_checked_at ? ago(a.linkedin_checked_at) : "never checked"}
+                        </span>
+                      </div>
+                    </td>
                   </tr>
                 );
               })}
@@ -271,6 +379,11 @@ export default function AlumniPage() {
           </table>
         )}
       </div>
+      {!isLoading && rows.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Showing {rows.length} of {alumni.length}. Click someone to update their details.
+        </p>
+      )}
 
       {selected && (
         <AlumnusDialog
@@ -280,6 +393,7 @@ export default function AlumniPage() {
         />
       )}
       {graduateOpen && <GraduateDialog onClose={() => setGraduateOpen(false)} />}
+      {importOpen && <ImportDialog onClose={() => setImportOpen(false)} />}
     </div>
   );
 }
@@ -347,7 +461,7 @@ function AlumnusDialog({ alum, canManage, onClose }: { alum: Alumnus; canManage:
         <DialogHeader>
           <DialogTitle>{alum.name}</DialogTitle>
           <p className="text-xs text-muted-foreground">
-            Class of {alum.grad_year ?? "?"} · {alum.last_role_title ?? "Member"} · {alum.cornell_email}
+            {[alum.grad_year && `Class of ${alum.grad_year}`, alum.last_role_title, alum.cornell_email].filter(Boolean).join(" · ")}
           </p>
         </DialogHeader>
 
@@ -361,7 +475,7 @@ function AlumnusDialog({ alum, canManage, onClose }: { alum: Alumnus; canManage:
               </p>
             )}
           </div>
-          {canManage && !alum.personal_email && (
+          {canManage && !alum.personal_email && alum.cornell_email && (
             <Button size="sm" variant="outline" loading={resend.isPending} onClick={() => resend.mutate()}>
               <Mail className="h-3.5 w-3.5 mr-1.5" /> {alum.invite_sent_at || alum.invite_error ? "Resend email" : "Send email"}
             </Button>
@@ -401,7 +515,7 @@ function AlumnusDialog({ alum, canManage, onClose }: { alum: Alumnus; canManage:
             <Textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </div>
         </div>
-        <p className="-mt-1 text-[11px] text-muted-foreground">
+        <p className="text-[11px] leading-snug text-muted-foreground">
           Changing their title or company saves the old one to their work history and marks LinkedIn as checked.
         </p>
 
@@ -442,7 +556,7 @@ function AlumnusDialog({ alum, canManage, onClose }: { alum: Alumnus; canManage:
               </div>
             ) : (
               <div className="flex gap-3">
-                {alum.user_id && (
+                {alum.user_id && alum.membership_id && (
                   <button className="text-muted-foreground hover:text-foreground underline" onClick={() => setConfirm("restore")}>
                     Moved by mistake? Restore as member
                   </button>
@@ -565,6 +679,181 @@ function GraduateDialog({ onClose }: { onClose: () => void }) {
           <Button disabled={picked.size === 0} loading={graduate.isPending} onClick={() => graduate.mutate()}>
             Move {picked.size} to alumni
           </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type PreviewRow = Omit<Alumnus, "id" | "user_id" | "membership_id" | "headshot_url" | "graduated_at" | "responded_at" |
+  "invite_sent_at" | "invite_error" | "work_updated_at" | "linkedin_checked_at" | "past_jobs"> & {
+  duplicate_of: string | null;
+  duplicate_name: string | null;
+};
+
+const IMPORT_FIELDS = [
+  "name", "cornell_email", "personal_email", "grad_year", "last_role_title", "major",
+  "current_company", "current_title", "location", "linkedin_url", "notes",
+] as const;
+
+function ImportDialog({ onClose }: { onClose: () => void }) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const [file, setFile] = useState<{ name: string; text: string } | null>(null);
+  const [preview, setPreview] = useState<{ rows: PreviewRow[]; warnings: string[] } | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+
+  const read = useMutation({
+    meta: { inlineError: true },
+    mutationFn: (csv_text: string) =>
+      api.post<{ rows: PreviewRow[]; warnings: string[] }>("/ops/v1/alumni/import/preview", { csv_text }),
+    onSuccess: (data) => {
+      setPreview(data);
+      setPicked(new Set(data.rows.flatMap((r, i) => (r.duplicate_of ? [] : [i]))));
+    },
+  });
+  const save = useMutation({
+    meta: { inlineError: true },
+    mutationFn: () =>
+      api.post<Alumnus[]>("/ops/v1/alumni/import", {
+        rows: [...picked].sort((a, b) => a - b).map((i) =>
+          Object.fromEntries(IMPORT_FIELDS.map((f) => [f, preview!.rows[i][f]])),
+        ),
+      }),
+    onSuccess: async (created) => {
+      toast.success(`Added ${created.length} alumni`);
+      await qc.invalidateQueries({ queryKey: ["alumni"] });
+      onClose();
+    },
+  });
+
+  async function onFile(f: File | undefined) {
+    if (!f) return;
+    if (f.size > 400_000) {
+      toast.error("That file is over 400 KB. Split it into smaller CSVs.");
+      return;
+    }
+    const text = await f.text();
+    setFile({ name: f.name, text });
+    setPreview(null);
+    read.mutate(text);
+  }
+
+  const toggle = (i: number) => {
+    const next = new Set(picked);
+    if (next.has(i)) next.delete(i);
+    else next.add(i);
+    setPicked(next);
+  };
+  const dupes = preview?.rows.filter((r) => r.duplicate_of).length ?? 0;
+  const error = (read.error ?? save.error) as Error | null;
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !read.isPending && !save.isPending && onClose()}>
+      <DialogContent className={preview ? "max-w-4xl" : "max-w-lg"}>
+        <DialogHeader>
+          <DialogTitle>Import alumni from a spreadsheet</DialogTitle>
+          <p className="text-xs text-muted-foreground">
+            Any CSV works, whatever the columns are called. Claude reads it and pulls out each person; you
+            review everything before it&apos;s saved. Nobody is emailed.
+          </p>
+        </DialogHeader>
+
+        {!preview && (
+          <label
+            className={`flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors hover:bg-muted/40 ${
+              read.isPending ? "pointer-events-none opacity-80" : ""
+            }`}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); onFile(e.dataTransfer.files[0]); }}
+          >
+            <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+            {read.isPending ? (
+              <>
+                <span className="h-6 w-6 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground" />
+                <p className="text-sm font-medium">Claude is reading {file?.name}…</p>
+                <p className="text-xs text-muted-foreground">This can take up to a minute for big sheets.</p>
+              </>
+            ) : (
+              <>
+                <FileSpreadsheet className="h-8 w-8 text-muted-foreground" />
+                <p className="text-sm font-medium">{file ? `Try again with ${file.name}, or pick another file` : "Drop a CSV here or click to choose"}</p>
+                <p className="text-xs text-muted-foreground">Export from Google Sheets or Excel as .csv · up to 400 KB</p>
+              </>
+            )}
+          </label>
+        )}
+
+        {error && <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">{error.message}</p>}
+
+        {preview && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              <span className="font-medium">{file?.name}</span>
+              <span className="text-muted-foreground">{preview.rows.length} people found</span>
+              {dupes > 0 && <span className="text-amber-700">{dupes} already in Alumni (unticked)</span>}
+              <button className="ml-auto text-muted-foreground underline" onClick={() => { setPreview(null); setFile(null); }}>
+                Use a different file
+              </button>
+            </div>
+            {preview.warnings.length > 0 && (
+              <ul className="space-y-0.5 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                {preview.warnings.map((w, i) => (
+                  <li key={i} className="flex gap-1.5"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {w}</li>
+                ))}
+              </ul>
+            )}
+            <div className="max-h-[50vh] overflow-auto rounded-md border">
+              <table className="w-full text-xs">
+                <thead className="sticky top-0 bg-muted/80 backdrop-blur">
+                  <tr className="text-left text-muted-foreground">
+                    <th className="w-8 px-3 py-2">
+                      <input
+                        type="checkbox"
+                        checked={picked.size === preview.rows.length}
+                        onChange={(e) => setPicked(new Set(e.target.checked ? preview.rows.map((_, i) => i) : []))}
+                      />
+                    </th>
+                    <th className="px-3 py-2 font-medium">Name</th>
+                    <th className="px-3 py-2 font-medium">Class</th>
+                    <th className="px-3 py-2 font-medium">Emails</th>
+                    <th className="px-3 py-2 font-medium">Works at</th>
+                    <th className="px-3 py-2 font-medium">CBA role</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {preview.rows.map((r, i) => (
+                    <tr key={i} className={`cursor-pointer hover:bg-muted/30 ${picked.has(i) ? "" : "opacity-50"}`} onClick={() => toggle(i)}>
+                      <td className="px-3 py-2"><input type="checkbox" checked={picked.has(i)} readOnly /></td>
+                      <td className="px-3 py-2 font-medium">
+                        {r.name}
+                        {r.duplicate_of && (
+                          <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-normal text-amber-800">
+                            already added
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 tabular-nums">{r.grad_year ?? "—"}</td>
+                      <td className="px-3 py-2 text-muted-foreground">
+                        {[r.personal_email, r.cornell_email].filter(Boolean).join(", ") || "—"}
+                      </td>
+                      <td className="px-3 py-2">{job(r) || <span className="text-muted-foreground">—</span>}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{r.last_role_title ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose} disabled={read.isPending || save.isPending}>Cancel</Button>
+          {preview && (
+            <Button disabled={picked.size === 0} loading={save.isPending} onClick={() => save.mutate()}>
+              Add {picked.size} to alumni
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

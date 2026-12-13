@@ -10,7 +10,7 @@ export interface Alumnus {
   user_id: string | null;
   membership_id: string | null;
   name: string;
-  cornell_email: string;
+  cornell_email: string | null;
   grad_year: string | null;
   last_role_title: string | null;
   major: string | null;
