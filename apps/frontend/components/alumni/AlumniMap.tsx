@@ -10,8 +10,10 @@ import { US_STATES } from "@/lib/us-location";
 
 // One hue, light -> dark (sequential): more alumni = darker green. States with
 // nobody stay the neutral surface so "zero" never reads as "a few".
-const RAMP = ["#d8eedf", "#a6d8b6", "#6dbb8a", "#2f9558", "#1a7a3c", "#0f5228"];
-const EMPTY = "#eef0ef";
+// Even the lightest step is ~2:1 against white so a state with one alum
+// clearly reads as "some", not as empty.
+const RAMP = ["#7bc394", "#55aa76", "#36955f", "#1f7a46", "#135f35", "#0a4325"];
+const EMPTY = "#e4e7e5";
 const STROKE = "#ffffff";
 
 const NAME_TO_CODE: Record<string, string> = Object.fromEntries(
@@ -31,10 +33,16 @@ const STATES: StateFeature[] = (
 }));
 
 function bins(max: number): number[] {
-  // Upper bounds for each colour step; small clubs get one step per person.
+  // Upper bounds for each colour step. Up to 6 alumni: one step per person.
+  // Beyond that, steps grow geometrically so one big state (New York) doesn't
+  // push every other state into the lightest shade.
   if (max <= RAMP.length) return RAMP.map((_, i) => i + 1);
-  const step = Math.ceil(max / RAMP.length);
-  return RAMP.map((_, i) => (i + 1) * step);
+  const edges: number[] = [];
+  RAMP.forEach((_, i) => {
+    const e = Math.max((edges[i - 1] ?? 0) + 1, Math.ceil(max ** ((i + 1) / RAMP.length)));
+    edges.push(i === RAMP.length - 1 ? max : e);
+  });
+  return edges;
 }
 
 export default function AlumniMap({
@@ -111,9 +119,12 @@ export default function AlumniMap({
         <span className="flex items-center">
           {RAMP.map((c, i) => (
             <span key={c} className="flex flex-col items-center">
-              <span className="h-2.5 w-7" style={{ background: c, marginRight: 1 }} />
+              <span className="h-2.5 w-10" style={{ background: c, marginRight: 1 }} />
               <span className="tabular-nums">
-                {i === 0 ? 1 : edges[i - 1] + 1 === edges[i] ? edges[i] : `${edges[i - 1] + 1}–${edges[i]}`}
+                {(() => {
+                  const lo = i === 0 ? 1 : edges[i - 1] + 1;
+                  return lo === edges[i] ? lo : `${lo}–${edges[i]}`;
+                })()}
               </span>
             </span>
           )).slice(0, max <= RAMP.length ? Math.max(1, max) : RAMP.length)}
