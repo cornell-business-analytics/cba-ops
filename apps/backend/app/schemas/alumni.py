@@ -56,6 +56,7 @@ class AlumnusPublic(BaseModel):
     personal_email: str | None
     current_company: str | None
     current_title: str | None
+    current_industry: str | None
     location: str | None
     linkedin_url: str | None
     notes: str | None
@@ -79,11 +80,25 @@ class GraduateRequest(BaseModel):
     send_email: bool = True
 
 
+class PastJob(BaseModel):
+    company: str | None = Field(default=None, max_length=200)
+    title: str | None = Field(default=None, max_length=200)
+
+    @field_validator("company", "title")
+    @classmethod
+    def _text(cls, v: str | None) -> str | None:
+        return _clean(v)
+
+
 class AlumnusUpdate(BaseModel):
     """Eboard/director edits. Only the fields sent are changed."""
     personal_email: str | None = Field(default=None, max_length=320)
     current_company: str | None = Field(default=None, max_length=200)
     current_title: str | None = Field(default=None, max_length=200)
+    current_industry: str | None = Field(default=None, max_length=100)
+    major: str | None = Field(default=None, max_length=200)
+    # When sent, replaces their list of past jobs (most recent first).
+    past_jobs: list[PastJob] | None = Field(default=None, max_length=30)
     location: str | None = Field(default=None, max_length=200)
     linkedin_url: str | None = Field(default=None, max_length=500)
     grad_year: str | None = Field(default=None, max_length=20)
@@ -99,7 +114,7 @@ class AlumnusUpdate(BaseModel):
     def _linkedin(cls, v: str | None) -> str | None:
         return _clean_linkedin(v)
 
-    @field_validator("current_company", "current_title", "location", "grad_year", "notes")
+    @field_validator("current_company", "current_title", "current_industry", "major", "location", "grad_year", "notes")
     @classmethod
     def _text(cls, v: str | None) -> str | None:
         return _clean(v)
@@ -114,6 +129,7 @@ class StayInTouchView(BaseModel):
     personal_email: str | None
     current_company: str | None
     current_title: str | None
+    current_industry: str | None
     location: str | None
     linkedin_url: str | None
 
@@ -123,6 +139,7 @@ class StayInTouchSubmit(BaseModel):
     personal_email: str = Field(min_length=3, max_length=320)
     current_company: str | None = Field(default=None, max_length=200)
     current_title: str | None = Field(default=None, max_length=200)
+    current_industry: str | None = Field(default=None, max_length=100)
     location: str | None = Field(default=None, max_length=200)
     linkedin_url: str | None = Field(default=None, max_length=500)
 
@@ -141,7 +158,7 @@ class StayInTouchSubmit(BaseModel):
     def _linkedin(cls, v: str | None) -> str | None:
         return _clean_linkedin(v)
 
-    @field_validator("current_company", "current_title", "location")
+    @field_validator("current_company", "current_title", "current_industry", "location")
     @classmethod
     def _text(cls, v: str | None) -> str | None:
         return _clean(v)
@@ -160,9 +177,11 @@ class AlumnusImportRow(BaseModel):
     major: str | None = Field(default=None, max_length=200)
     current_company: str | None = Field(default=None, max_length=200)
     current_title: str | None = Field(default=None, max_length=200)
+    current_industry: str | None = Field(default=None, max_length=100)
     location: str | None = Field(default=None, max_length=200)
     linkedin_url: str | None = Field(default=None, max_length=500)
     notes: str | None = Field(default=None, max_length=5000)
+    past_jobs: list[PastJob] = Field(default_factory=list, max_length=30)
 
     @field_validator("name")
     @classmethod
@@ -182,7 +201,7 @@ class AlumnusImportRow(BaseModel):
     def _linkedin(cls, v: str | None) -> str | None:
         return _clean_linkedin(v)
 
-    @field_validator("grad_year", "last_role_title", "major", "current_company", "current_title", "location", "notes")
+    @field_validator("grad_year", "last_role_title", "major", "current_company", "current_title", "current_industry", "location", "notes")
     @classmethod
     def _text(cls, v: str | None) -> str | None:
         return _clean(v)

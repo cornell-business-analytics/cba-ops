@@ -37,6 +37,7 @@ class Alumnus(UUIDMixin, TimestampMixin, Base):
     personal_email: Mapped[str | None] = mapped_column(String(320), nullable=True)
     current_company: Mapped[str | None] = mapped_column(String(200), nullable=True)
     current_title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    current_industry: Mapped[str | None] = mapped_column(String(100), nullable=True)
     location: Mapped[str | None] = mapped_column(String(200), nullable=True)
     linkedin_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
