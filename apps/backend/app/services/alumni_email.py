@@ -69,6 +69,9 @@ async def send_invite(db: AsyncSession, alum: Alumnus) -> None:
     # Imported here: the recruitment module is large and imports a lot.
     from app.modules.ops.recruitment import SHARED_SENDER, get_shared_gmail_token
 
+    if not alum.cornell_email:
+        alum.invite_error = "No Cornell email on file to send to."
+        return
     try:
         token = await get_shared_gmail_token(db)
         if token is None:

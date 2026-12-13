@@ -28,6 +28,7 @@ dependencies = [
   # Pulled in transitively by python-pptx, but declared explicitly because
   # app/services/images.py imports it directly.
   "pillow>=11.0.0",
+  "anthropic>=2.20,<3",
 ]
 
 [project.optional-dependencies]

@@ -25,7 +25,8 @@ class Alumnus(UUIDMixin, TimestampMixin, Base):
 
     # Snapshot at graduation
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    cornell_email: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Null for people added by CSV import without a Cornell address.
+    cornell_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     grad_year: Mapped[str | None] = mapped_column(String(20), nullable=True)
     last_role_title: Mapped[str | None] = mapped_column(String(100), nullable=True)
     major: Mapped[str | None] = mapped_column(String(200), nullable=True)
