@@ -2,25 +2,19 @@
 
 import { useAppSession } from "@/hooks/session-context";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-  PieChart,
-  Pie,
-  Legend,
-} from "recharts";
+import dynamic from "next/dynamic";
 import { Users, UserSearch, Coffee, Users2 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { createApi } from "@/lib/api";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { AnalyticsOverview, MembersAnalytics } from "@cba/types";
 
-const PIE_COLORS = [
-  "#1a7a3c", "#2a9e52", "#4DB8A0", "#818cf8", "#f59e0b",
-  "#22d3ee", "#f43f5e", "#a78bfa", "#fb923c", "#34d399",
-  "#60a5fa", "#e879f9", "#facc15", "#38bdf8", "#4ade80",
-];
+// Charts load after the page shell so the numbers appear immediately.
+const DistributionPie = dynamic(() => import("@/components/analytics/DistributionPie"), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[280px] w-full" />,
+});
 
 export default function AnalyticsPage() {
   const session = useAppSession();
@@ -68,7 +62,7 @@ export default function AnalyticsPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <p className="text-2xl font-bold">{value ?? "—"}</p>
+              {value === undefined ? <Skeleton className="h-8 w-14" /> : <p className="text-2xl font-bold">{value}</p>}
             </CardContent>
           </Card>
         ))}
@@ -81,26 +75,7 @@ export default function AnalyticsPage() {
           </CardHeader>
           <CardContent>
             {gradYearData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={280}>
-                <PieChart>
-                  <Pie
-                    data={gradYearData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={100}
-                    label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                    labelLine={false}
-                  >
-                    {gradYearData.map((_, i) => (
-                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(v) => [`${v} members`]} />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
+              <DistributionPie data={gradYearData} height={280} radius={100} variant="named" />
             ) : (
               <div className="h-[280px] flex items-center justify-center text-muted-foreground text-sm">
                 No grad year data available
@@ -115,26 +90,7 @@ export default function AnalyticsPage() {
           </CardHeader>
           <CardContent>
             {majorData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={480}>
-                <PieChart>
-                  <Pie
-                    data={majorData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="45%"
-                    outerRadius={150}
-                    label={({ name, percent }) => percent > 0.05 ? `${(percent * 100).toFixed(0)}%` : ""}
-                    labelLine={false}
-                  >
-                    {majorData.map((_, i) => (
-                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(v, name) => [`${v} members`, name]} />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
+              <DistributionPie data={majorData} height={480} radius={150} cy="45%" variant="percent" />
             ) : (
               <div className="h-[280px] flex items-center justify-center text-muted-foreground text-sm">
                 No major data available

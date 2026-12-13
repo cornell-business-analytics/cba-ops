@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useAppSession } from "@/hooks/session-context";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
@@ -38,11 +38,20 @@ export default function CandidatePage() {
   const session = useAppSession();
   const router = useRouter();
   const api = () => createApi(session?.accessToken);
+  const qc = useQueryClient();
 
   const { data: candidate, isLoading } = useQuery<Candidate>({
     queryKey: ["candidate", id],
     queryFn: () => api().get(`/ops/v1/candidates/${id}`),
     enabled: !!session?.accessToken,
+    // Opened from a cycle's candidate list: show that row instantly.
+    placeholderData: () => {
+      for (const [, list] of qc.getQueriesData<Candidate[]>({ queryKey: ["candidates"] })) {
+        const hit = list?.find((c) => c.id === id);
+        if (hit) return hit;
+      }
+      return undefined;
+    },
   });
 
   interface InterviewScoreEnriched {
