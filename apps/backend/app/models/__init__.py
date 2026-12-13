@@ -1,3 +1,4 @@
+from app.models.alumni import Alumnus
 from app.models.asset import Asset
 from app.models.setting import SiteSetting
 from app.models.audit_log import AuditLog
@@ -16,6 +17,7 @@ from app.models.user import User, UserRole, UserSession
 
 __all__ = [
     "User", "UserRole", "UserSession",
+    "Alumnus",
     "Asset", "AuditLog", "SiteSetting",
     "Cohort", "Membership", "ProfileEditRequest",
     "ContactMessage",

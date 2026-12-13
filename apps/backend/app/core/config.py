@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # ISR revalidation secret (shared with apps/website)
     REVALIDATE_SECRET: str = "dev-revalidate-secret"
     WEBSITE_URL: str = "http://localhost:3000"
+    # Public address of the club website, used in links emailed to people
+    # (WEBSITE_URL above may be a Vercel deployment URL used for revalidation).
+    PUBLIC_WEBSITE_URL: str = "https://cornellbusinessanalytics.org"
 
     # CORS
     ALLOWED_ORIGINS: list[str] = [

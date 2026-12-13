@@ -1,0 +1,174 @@
+"""Alumni database: graduate members out of the club and keep a way to reach them."""
+import asyncio
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.session import get_db
+from app.models.alumni import Alumnus
+from app.models.membership import Membership
+from app.models.user import User, UserRole
+from app.modules.ops.deps import require_role
+from app.modules.ops.members import _revalidate_member
+from app.schemas.alumni import AlumnusPublic, AlumnusUpdate, GraduateRequest
+from app.services.alumni_email import send_invite
+
+router = APIRouter(prefix="/alumni", tags=["alumni"])
+
+
+async def _get_alum(db: AsyncSession, alumnus_id: uuid.UUID) -> Alumnus:
+    alum = await db.get(Alumnus, alumnus_id)
+    if not alum:
+        raise HTTPException(status_code=404, detail="Alumnus not found")
+    return alum
+
+
+@router.get("", response_model=list[AlumnusPublic])
+async def list_alumni(
+    _: User = Depends(require_role(UserRole.director)),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Alumnus).order_by(Alumnus.grad_year.desc().nulls_last(), Alumnus.name)
+    )
+    return result.scalars().all()
+
+
+@router.post("/graduate", response_model=list[AlumnusPublic], status_code=status.HTTP_201_CREATED)
+async def graduate_members(
+    body: GraduateRequest,
+    current_user: User = Depends(require_role(UserRole.eboard)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Eboard only. Moves members to the alumni database: their memberships go
+    inactive (off the public team page), their ops-tool login is turned off, and
+    (by default) they get an email at their Cornell address asking for a
+    personal one. Undo with POST /alumni/{id}/restore."""
+    ids = list(dict.fromkeys(body.membership_ids))
+    rows = (
+        await db.execute(
+            select(Membership, User).join(User, User.id == Membership.user_id).where(Membership.id.in_(ids))
+        )
+    ).all()
+    found = {m.id: (m, u) for m, u in rows}
+    missing = [str(i) for i in ids if i not in found]
+    if missing:
+        raise HTTPException(status_code=404, detail=f"Membership not found: {', '.join(missing)}")
+    if any(u.id == current_user.id for _, u in found.values()):
+        raise HTTPException(status_code=400, detail="You can't move yourself to alumni.")
+
+    user_ids = {u.id for _, u in found.values()}
+    already = set(
+        (await db.execute(select(Alumnus.user_id).where(Alumnus.user_id.in_(user_ids)))).scalars()
+    )
+    # Every membership of a graduating person goes inactive, not just the one picked.
+    others = (
+        await db.execute(select(Membership).where(Membership.user_id.in_(user_ids), Membership.is_active))
+    ).scalars().all()
+
+    now = datetime.now(timezone.utc)
+    created: list[Alumnus] = []
+    for mid in ids:
+        m, u = found[mid]
+        if u.id in already:
+            continue
+        already.add(u.id)
+        alum = Alumnus(
+            id=uuid.uuid4(),
+            user_id=u.id,
+            membership_id=m.id,
+            name=u.name,
+            cornell_email=u.email,
+            grad_year=m.grad_year,
+            last_role_title=m.role_title,
+            major=m.major,
+            headshot_url=m.headshot_url,
+            linkedin_url=m.linkedin_url,
+            graduated_at=now,
+        )
+        db.add(alum)
+        created.append(alum)
+        u.is_active = False
+    graduating = {a.user_id for a in created}
+    for m in others:
+        if m.user_id in graduating:
+            m.is_active = False
+            m.is_abroad = False
+            m.abroad_location = None
+    await db.commit()  # graduation is saved before any email goes out
+
+    if body.send_email:
+        for alum in created:
+            await send_invite(db, alum)
+            await db.commit()
+
+    # Take them off the public team page now rather than at the next cache expiry.
+    await asyncio.gather(*(_revalidate_member(str(a.user_id)) for a in created))
+    return created
+
+
+@router.patch("/{alumnus_id}", response_model=AlumnusPublic)
+async def update_alumnus(
+    alumnus_id: uuid.UUID,
+    body: AlumnusUpdate,
+    _: User = Depends(require_role(UserRole.director)),
+    db: AsyncSession = Depends(get_db),
+):
+    alum = await _get_alum(db, alumnus_id)
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(alum, field, value)
+    await db.commit()
+    return alum
+
+
+@router.post("/{alumnus_id}/resend", response_model=AlumnusPublic)
+async def resend_invite(
+    alumnus_id: uuid.UUID,
+    _: User = Depends(require_role(UserRole.eboard)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Send the stay-in-touch email again (with a fresh link)."""
+    alum = await _get_alum(db, alumnus_id)
+    await send_invite(db, alum)
+    await db.commit()
+    return alum
+
+
+@router.post("/{alumnus_id}/restore", status_code=status.HTTP_204_NO_CONTENT)
+async def restore_member(
+    alumnus_id: uuid.UUID,
+    _: User = Depends(require_role(UserRole.eboard)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Undo a graduation: reactivate their login and membership, drop the alumni record."""
+    alum = await _get_alum(db, alumnus_id)
+    if alum.user_id is None or alum.membership_id is None:
+        raise HTTPException(
+            status_code=409, detail="Their member account no longer exists, so they can't be restored."
+        )
+    user = await db.get(User, alum.user_id)
+    membership = await db.get(Membership, alum.membership_id)
+    if user is None or membership is None:
+        raise HTTPException(
+            status_code=409, detail="Their member account no longer exists, so they can't be restored."
+        )
+    user.is_active = True
+    membership.is_active = True
+    await db.delete(alum)
+    await db.commit()
+    await _revalidate_member(str(user.id))
+
+
+@router.delete("/{alumnus_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_alumnus(
+    alumnus_id: uuid.UUID,
+    _: User = Depends(require_role(UserRole.eboard)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Remove someone from the alumni database (e.g. they asked us to)."""
+    alum = await _get_alum(db, alumnus_id)
+    await db.delete(alum)
+    await db.commit()
