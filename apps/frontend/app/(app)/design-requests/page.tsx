@@ -74,9 +74,9 @@ export default function DesignRequestsPage() {
       <RequestForm />
 
       {isLoading ? (
-        <SkeletonRows rows={4} className="rounded-lg border bg-white" />
+        <SkeletonRows rows={4} className="rounded-lg border bg-card" />
       ) : requests.length === 0 ? (
-        <div className="rounded-lg border bg-white p-12 text-center">
+        <div className="rounded-lg border bg-card p-12 text-center">
           <Sparkles className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
           <p className="text-sm text-muted-foreground">No design requests yet.</p>
         </div>
@@ -96,12 +96,12 @@ export default function DesignRequestsPage() {
           )}
 
           {visible.length === 0 ? (
-            <div className="rounded-lg border bg-white p-8 text-center">
+            <div className="rounded-lg border bg-card p-8 text-center">
               <p className="text-sm text-muted-foreground">No active requests.</p>
             </div>
           ) : (
             visible.map((req) => (
-              <div key={req.id} className="rounded-lg border bg-white overflow-hidden">
+              <div key={req.id} className="rounded-lg border bg-card overflow-hidden">
                 <div className="flex items-start justify-between gap-3 px-4 py-3 border-b bg-muted/20">
                   <p className="text-sm leading-relaxed">{req.description}</p>
                   <div className="flex shrink-0 items-start gap-2">

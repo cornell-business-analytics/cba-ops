@@ -77,7 +77,7 @@ export default function MyCoffeeChatsPage() {
       {isLoading ? (
         <SkeletonRows />
       ) : chats.length === 0 ? (
-        <div className="rounded-lg border bg-white px-6 py-14 text-center">
+        <div className="rounded-lg border bg-card px-6 py-14 text-center">
           <Coffee className="mx-auto h-8 w-8 text-muted-foreground/50" />
           <p className="mt-2 text-sm font-medium">No coffee chats assigned to you yet</p>
           <p className="text-xs text-muted-foreground">When recruitment pairs you with an applicant, they&apos;ll show up here.</p>
@@ -103,7 +103,7 @@ function CycleSection({
   const [open, setOpen] = useState(cycle.active);
 
   return (
-    <section className="rounded-lg border bg-white">
+    <section className="rounded-lg border bg-card">
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -128,7 +128,7 @@ function CycleSection({
             <div className="space-y-3">
               <h3 className="text-sm font-semibold">To score</h3>
               {pending.length === 0 ? (
-                <p className="flex items-center gap-1.5 rounded-lg border bg-white px-4 py-3 text-sm text-muted-foreground">
+                <p className="flex items-center gap-1.5 rounded-lg border bg-card px-4 py-3 text-sm text-muted-foreground">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" /> All caught up. Thanks!
                 </p>
               ) : (
@@ -196,7 +196,7 @@ function ChatCard({ chat }: { chat: MyCoffeeChat }) {
   const details = [chat.major, chat.grad_date && `Class of ${chat.grad_date}`].filter(Boolean).join(" · ");
 
   return (
-    <div className="rounded-lg border bg-white">
+    <div className="rounded-lg border bg-card">
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
           <p className="font-medium">{chat.name}</p>
@@ -239,7 +239,7 @@ function ChatCard({ chat }: { chat: MyCoffeeChat }) {
                     type="button"
                     onClick={() => setScore(String(s))}
                     className={`h-8 w-10 rounded-md border text-sm tabular-nums transition-colors ${
-                      n === s && score !== "" ? "border-foreground bg-foreground text-background" : "bg-white hover:bg-muted"
+                      n === s && score !== "" ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted"
                     }`}
                   >
                     {s}
@@ -252,14 +252,14 @@ function ChatCard({ chat }: { chat: MyCoffeeChat }) {
                   step={0.1}
                   value={score}
                   onChange={(e) => setScore(e.target.value)}
-                  className="ml-1 h-8 w-20 bg-white"
+                  className="ml-1 h-8 w-20 bg-card"
                   aria-label="Exact score"
                 />
               </div>
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Date of chat <span className="font-normal text-muted-foreground">(optional)</span></Label>
-              <Input type="date" value={chatDate} onChange={(e) => setChatDate(e.target.value)} className="h-8 w-40 bg-white" />
+              <Input type="date" value={chatDate} onChange={(e) => setChatDate(e.target.value)} className="h-8 w-40 bg-card" />
             </div>
           </div>
           <div className="space-y-1">
@@ -269,7 +269,7 @@ function ChatCard({ chat }: { chat: MyCoffeeChat }) {
               value={comments}
               onChange={(e) => setComments(e.target.value)}
               placeholder="How did it go? What stood out: interest in CBA, curiosity, communication, anything to flag."
-              className="bg-white"
+              className="bg-card"
             />
           </div>
           <div className="flex items-center justify-end gap-2">
@@ -308,7 +308,7 @@ function SkippedRow({ chat }: { chat: MyCoffeeChat }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["my-coffee-chats"] }),
   });
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border bg-white px-4 py-2.5 text-sm">
+    <div className="flex items-center justify-between gap-3 rounded-lg border bg-card px-4 py-2.5 text-sm">
       <div className="min-w-0">
         <span className="font-medium">{chat.name}</span>
         <span className="ml-2 text-xs text-muted-foreground">

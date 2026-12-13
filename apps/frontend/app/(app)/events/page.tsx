@@ -404,11 +404,11 @@ export default function EventsPage() {
       </div>
 
       {isLoading ? (
-        <SkeletonRows rows={4} className="rounded-lg border bg-white" />
+        <SkeletonRows rows={4} className="rounded-lg border bg-card" />
       ) : events.length === 0 ? (
         <p className="text-sm text-muted-foreground">No events yet.</p>
       ) : (
-        <div className="rounded-lg border bg-white overflow-hidden">
+        <div className="rounded-lg border bg-card overflow-hidden">
           <EventGroup label="Upcoming" events={upcoming} onEdit={openEdit} onDelete={(id) => remove.mutate(id)} />
           {upcoming.length === 0 && past.length > 0 && (
             <p className="px-5 py-4 text-sm text-muted-foreground">No upcoming events.</p>
@@ -451,7 +451,7 @@ export default function EventsPage() {
           <form onSubmit={stepsForm.handleSubmit((d) => saveSteps.mutate(d))} className="space-y-3">
             <ol className="space-y-2">
               {fields.map((field, i) => (
-                <li key={field.id} className="flex gap-3 items-start rounded-lg border bg-white p-3">
+                <li key={field.id} className="flex gap-3 items-start rounded-lg border bg-card p-3">
                   <div className="flex-1 space-y-2">
                     <div className="flex gap-2">
                       <div className="w-16 shrink-0">

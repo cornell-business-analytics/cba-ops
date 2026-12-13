@@ -45,7 +45,7 @@ export default function WebsitePage() {
 
   return (
     <div className="p-6 space-y-6">
-      <div className="rounded-lg border bg-white p-4 flex items-center justify-between">
+      <div className="rounded-lg border bg-card p-4 flex items-center justify-between">
         <div>
           <p className="font-medium text-sm">Recruitment process steps</p>
           <p className="text-xs text-muted-foreground mt-0.5">Edit the steps shown on the public recruitment page.</p>
@@ -85,7 +85,7 @@ export default function WebsitePage() {
         </DialogContent>
       </Dialog>
 
-      <div className="rounded-lg border bg-white overflow-hidden">
+      <div className="rounded-lg border bg-card overflow-hidden">
         {isLoading ? (
           <SkeletonRows />
         ) : (

@@ -33,7 +33,7 @@ export function AbroadCard({ membership }: { membership: MembershipDetail }) {
   const abroad = membership.is_abroad;
 
   return (
-    <div className="rounded-lg border bg-white p-4 space-y-3">
+    <div className="rounded-lg border bg-card p-4 space-y-3">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-sm font-semibold flex items-center gap-1.5">

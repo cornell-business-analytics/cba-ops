@@ -493,14 +493,14 @@ export default function RecruitmentPage() {
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">Choose a cycle to open.</p>
           {cyclesLoading ? (
-            <SkeletonRows rows={4} className="rounded-lg border bg-white" />
+            <SkeletonRows rows={4} className="rounded-lg border bg-card" />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {sortedCycles.map((c) => (
                 <button
                   key={c.id}
                   onClick={() => selectCycle(c.id)}
-                  className="group flex items-center justify-between rounded-lg border bg-white px-4 py-4 text-left transition-colors hover:border-foreground/40 hover:bg-muted/30"
+                  className="group flex items-center justify-between rounded-lg border bg-card px-4 py-4 text-left transition-colors hover:border-foreground/40 hover:bg-muted/30"
                 >
                   <div>
                     <p className="font-medium">{c.name}</p>
@@ -527,7 +527,7 @@ export default function RecruitmentPage() {
               className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
                 selectedCycleId === c.id
                   ? "border-foreground bg-foreground text-background"
-                  : "border-border bg-white text-foreground hover:bg-muted/40"
+                  : "border-border bg-card text-foreground hover:bg-muted/40"
               }`}
             >
               {c.name}
@@ -603,7 +603,7 @@ export default function RecruitmentPage() {
 
           {/* Interview rounds */}
           {(session?.role === "director" || session?.role === "eboard") && (
-            <div className="rounded-lg border bg-white p-4 space-y-3">
+            <div className="rounded-lg border bg-card p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
                   <ClipboardList className="h-3.5 w-3.5" /> Interview Rounds
@@ -751,7 +751,7 @@ export default function RecruitmentPage() {
           </div>
 
           {/* Table */}
-          <div className="rounded-lg border bg-white overflow-hidden">
+          <div className="rounded-lg border bg-card overflow-hidden">
             {candidatesLoading ? (
               <SkeletonRows />
             ) : filtered.length === 0 ? (

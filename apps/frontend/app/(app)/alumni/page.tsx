@@ -101,7 +101,7 @@ function Stat({
   return (
     <Comp
       onClick={onClick}
-      className={`rounded-lg border bg-white px-4 py-3 text-left transition-colors ${
+      className={`rounded-lg border bg-card px-4 py-3 text-left transition-colors ${
         onClick ? "hover:border-foreground/30" : ""
       } ${active ? "border-foreground/40 ring-1 ring-foreground/10" : ""}`}
     >
@@ -236,7 +236,7 @@ export default function AlumniPage() {
 
       {/* Where they live */}
       {!isLoading && alumni.length > 0 && (
-        <div className="grid gap-4 rounded-lg border bg-white p-4 lg:grid-cols-[minmax(0,560px)_1fr]">
+        <div className="grid gap-4 rounded-lg border bg-card p-4 lg:grid-cols-[minmax(0,560px)_1fr]">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">
               Where they live
@@ -328,7 +328,7 @@ export default function AlumniPage() {
             <X className="h-3 w-3 opacity-70" />
           </button>
         )}
-        <div className="flex rounded-md border bg-white p-0.5 text-xs">
+        <div className="flex rounded-md border bg-card p-0.5 text-xs">
           {([
             ["all", "Everyone"],
             ["no_email", `No email · ${alumni.length - reached}`],
@@ -364,7 +364,7 @@ export default function AlumniPage() {
               key={name}
               onClick={() => setCompany(company === name ? null : name)}
               className={`rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
-                company === name ? "border-foreground bg-foreground text-background" : "bg-white hover:bg-muted"
+                company === name ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted"
               }`}
             >
               {name} <span className="opacity-60 tabular-nums">{n}</span>
@@ -374,7 +374,7 @@ export default function AlumniPage() {
       )}
 
       {/* Table */}
-      <div className="rounded-lg border bg-white overflow-hidden">
+      <div className="rounded-lg border bg-card overflow-hidden">
         {isLoading ? (
           <div className="p-4"><SkeletonRows /></div>
         ) : rows.length === 0 ? (

@@ -69,7 +69,7 @@ function SortableBlock({
   };
 
   return (
-    <div ref={setNodeRef} style={style} className="rounded-lg border bg-white">
+    <div ref={setNodeRef} style={style} className="rounded-lg border bg-card">
       <div className="flex items-center gap-2 px-4 py-3 border-b">
         <button {...listeners} {...attributes} className="cursor-grab text-muted-foreground hover:text-foreground">
           <GripVertical className="h-4 w-4" />
@@ -210,7 +210,7 @@ export default function PageEditorPage() {
           <Plus className="h-4 w-4 mr-1" /> Add block
         </Button>
         {showBlockPicker && (
-          <div className="absolute top-full left-0 right-0 mt-1 rounded-lg border bg-white shadow-md z-10 p-2 grid grid-cols-2 gap-1">
+          <div className="absolute top-full left-0 right-0 mt-1 rounded-lg border bg-card shadow-md z-10 p-2 grid grid-cols-2 gap-1">
             {BLOCK_TYPES.map(({ type, label }) => (
               <button
                 key={type}

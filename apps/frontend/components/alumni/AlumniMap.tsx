@@ -7,14 +7,18 @@ import type { FeatureCollection, Geometry } from "geojson";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import statesTopo from "us-atlas/states-albers-10m.json";
 import { US_STATES } from "@/lib/us-location";
+import { useTheme } from "@/lib/theme";
 
 // One hue, light -> dark (sequential): more alumni = darker green. States with
 // nobody stay the neutral surface so "zero" never reads as "a few".
 // Even the lightest step is ~2:1 against white so a state with one alum
 // clearly reads as "some", not as empty.
-const RAMP = ["#7bc394", "#55aa76", "#36955f", "#1f7a46", "#135f35", "#0a4325"];
-const EMPTY = "#e4e7e5";
-const STROKE = "#ffffff";
+const RAMP_LIGHT = ["#7bc394", "#55aa76", "#36955f", "#1f7a46", "#135f35", "#0a4325"];
+// On a dark page "more" has to mean brighter, so the dark ramp runs the other way.
+const RAMP_DARK = ["#1f5a37", "#25724a", "#2f9558", "#4cb174", "#7cc898", "#b2e2c1"];
+const RAMP = RAMP_LIGHT; // length and bins are the same for both
+const EMPTY = "var(--map-empty)";
+const STROKE = "var(--map-stroke)";
 
 const NAME_TO_CODE: Record<string, string> = Object.fromEntries(
   Object.entries(US_STATES).map(([code, name]) => [name, code]),
@@ -55,9 +59,10 @@ export default function AlumniMap({
   onSelect: (code: string | null) => void;
 }) {
   const [hover, setHover] = useState<{ code: string; name: string; x: number; y: number } | null>(null);
+  const ramp = useTheme().resolved === "dark" ? RAMP_DARK : RAMP_LIGHT;
   const max = Math.max(0, ...Object.values(counts));
   const edges = useMemo(() => bins(max), [max]);
-  const color = (n: number) => (n <= 0 ? EMPTY : RAMP[Math.max(0, edges.findIndex((e) => n <= e))]);
+  const color = (n: number) => (n <= 0 ? EMPTY : ramp[Math.max(0, edges.findIndex((e) => n <= e))]);
 
   return (
     <div className="relative">
@@ -75,8 +80,7 @@ export default function AlumniMap({
             <path
               key={s.code}
               d={s.d}
-              fill={color(n)}
-              stroke={isSel ? "#0b1f14" : STROKE}
+              style={{ fill: color(n), stroke: isSel ? "hsl(var(--foreground))" : STROKE }}
               strokeWidth={isSel ? 2.5 : 1}
               className={n > 0 ? "cursor-pointer transition-opacity hover:opacity-80" : ""}
               tabIndex={n > 0 ? 0 : -1}
@@ -101,7 +105,7 @@ export default function AlumniMap({
 
       {hover && (
         <div
-          className="pointer-events-none absolute z-10 whitespace-nowrap rounded-md border bg-white px-2.5 py-1.5 text-xs shadow-md"
+          className="pointer-events-none absolute z-10 whitespace-nowrap rounded-md border bg-card px-2.5 py-1.5 text-xs shadow-md"
           style={{ left: hover.x + 12, top: hover.y + 12 }}
         >
           <span className="font-semibold tabular-nums">{counts[hover.code] ?? 0}</span>{" "}
@@ -117,7 +121,7 @@ export default function AlumniMap({
           <span className="h-2.5 w-4 rounded-sm border" style={{ background: EMPTY }} /> 0
         </span>
         <span className="flex items-center">
-          {RAMP.map((c, i) => (
+          {ramp.map((c, i) => (
             <span key={c} className="flex flex-col items-center">
               <span className="h-2.5 w-10" style={{ background: c, marginRight: 1 }} />
               <span className="tabular-nums">

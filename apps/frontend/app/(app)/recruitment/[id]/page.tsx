@@ -129,7 +129,7 @@ export default function CandidatePage() {
       </div>
 
       {/* Info grid */}
-      <div className="grid grid-cols-2 gap-4 rounded-lg border bg-white p-4 text-sm">
+      <div className="grid grid-cols-2 gap-4 rounded-lg border bg-card p-4 text-sm">
         {[
           ["Major", candidate.major],
           ["Grad Year", candidate.grad_year],
@@ -173,7 +173,7 @@ export default function CandidatePage() {
         ).sort((a, b) => a.round_number - b.round_number);
 
         return (
-          <div className="rounded-lg border bg-white p-4 space-y-4">
+          <div className="rounded-lg border bg-card p-4 space-y-4">
             <h2 className="text-sm font-semibold">Interview Scores</h2>
             {rounds.map((round) => {
               const categories = Array.from(new Set(round.scores.map(s => s.category_name ?? ""))).filter(Boolean);
@@ -255,7 +255,7 @@ export default function CandidatePage() {
         </div>
       )}
       {evaluations.length > 0 && (
-        <div className="rounded-lg border bg-white p-4 space-y-3">
+        <div className="rounded-lg border bg-card p-4 space-y-3">
           <h2 className="text-sm font-semibold">Coffee Chat Evaluations</h2>
           <ul className="space-y-3">
             {evaluations.map((ev) => {
@@ -299,7 +299,7 @@ export default function CandidatePage() {
 
       {/* Internal notes */}
       {candidate.notes && (
-        <div className="rounded-lg border bg-white p-4 space-y-1">
+        <div className="rounded-lg border bg-card p-4 space-y-1">
           <h2 className="text-sm font-semibold">Internal Notes</h2>
           <p className="text-sm text-muted-foreground whitespace-pre-wrap">{candidate.notes}</p>
         </div>

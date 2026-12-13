@@ -112,7 +112,7 @@ export default function CoffeeChatsPage() {
 
       {/* Cycles list */}
       {isLoading ? (
-        <SkeletonRows rows={4} className="rounded-lg border bg-white" />
+        <SkeletonRows rows={4} className="rounded-lg border bg-card" />
       ) : cycles.length === 0 ? (
         <div className="rounded-lg border border-dashed p-12 text-center">
           <Coffee className="h-8 w-8 mx-auto text-muted-foreground/40 mb-3" />
@@ -124,7 +124,7 @@ export default function CoffeeChatsPage() {
             <button
               key={c.id}
               onClick={() => router.push(`/recruitment/coffee-chats/${c.id}`)}
-              className="w-full flex items-center justify-between rounded-lg border bg-white px-5 py-4 text-left hover:bg-muted/30 transition-colors"
+              className="w-full flex items-center justify-between rounded-lg border bg-card px-5 py-4 text-left hover:bg-muted/30 transition-colors"
             >
               <div>
                 <p className="font-medium">{c.name}</p>
