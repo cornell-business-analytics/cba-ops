@@ -398,3 +398,37 @@ async def test_claude_answer_is_validated(monkeypatch):
     with pytest.raises(HTTPException):
         Msg.stop_reason = "max_tokens"
         await alumni_import.parse_alumni_csv("csv")
+
+
+async def test_edit_industry_major_and_past_companies(ctx):
+    [alum] = (
+        await ctx["eboard"].post(
+            "/ops/v1/alumni/graduate", json={"membership_ids": [str(ctx["m"].id)], "send_email": False}
+        )
+    ).json()
+    assert alum["major"] == "ORIE"  # carried over from their membership
+    url = f"/ops/v1/alumni/{alum['id']}"
+    r = await ctx["eboard"].patch(url, json={
+        "current_industry": " Consulting ", "major": "Economics",
+        "past_jobs": [{"company": "Goldman Sachs", "title": "Intern"}, {"company": " ", "title": None},
+                      {"company": "Deloitte", "title": "Summer Analyst"}],
+    })
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["current_industry"] == "Consulting" and body["major"] == "Economics"
+    assert [j["company"] for j in body["past_jobs"]] == ["Goldman Sachs", "Deloitte"]
+
+    # Removing one keeps the other (and its date); order is preserved on reload.
+    r = await ctx["eboard"].patch(url, json={"past_jobs": [{"company": "Deloitte", "title": "Summer Analyst"}]})
+    assert [j["company"] for j in r.json()["past_jobs"]] == ["Deloitte"]
+    listed = (await ctx["eboard"].get("/ops/v1/alumni")).json()
+    assert [j["company"] for j in listed[0]["past_jobs"]] == ["Deloitte"]
+
+
+async def test_import_keeps_industry_and_past_companies(ctx):
+    rows = [{"name": "Kai Moss", "current_company": "Bain", "current_industry": "Consulting",
+             "past_jobs": [{"company": "Uber", "title": "Data Intern"}, {"company": "IBM", "title": None}]}]
+    [alum] = (await ctx["eboard"].post("/ops/v1/alumni/import", json={"rows": rows})).json()
+    assert alum["current_industry"] == "Consulting"
+    listed = (await ctx["eboard"].get("/ops/v1/alumni")).json()
+    assert [j["company"] for j in listed[0]["past_jobs"]] == ["Uber", "IBM"]

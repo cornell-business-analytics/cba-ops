@@ -26,7 +26,7 @@ from app.schemas.alumni import (
 )
 from app.services import alumni_import
 from app.services.alumni_email import send_invite
-from app.services.alumni_work import apply_work_change
+from app.services.alumni_work import apply_work_change, replace_past_jobs
 
 router = APIRouter(prefix="/alumni", tags=["alumni"])
 
@@ -194,8 +194,9 @@ async def import_alumni(
             graduated_at=now,
             work_updated_at=now if (row.current_company or row.current_title) else None,
             past_jobs=[],
-            **row.model_dump(),
+            **row.model_dump(exclude={"past_jobs"}),
         )
+        replace_past_jobs(alum, row.past_jobs)
         db.add(alum)
         created.append(alum)
         for email in (alum.cornell_email, alum.personal_email):
@@ -215,6 +216,9 @@ async def update_alumnus(
 ):
     alum = await _get_alum(db, alumnus_id)
     data = body.model_dump(exclude_unset=True)
+    if "past_jobs" in data:
+        replace_past_jobs(alum, body.past_jobs or [])
+        data.pop("past_jobs")
     if "current_company" in data or "current_title" in data:
         changed = apply_work_change(
             alum,

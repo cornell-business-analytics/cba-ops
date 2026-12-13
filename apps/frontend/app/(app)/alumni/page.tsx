@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Building2, CheckCircle2, Download, ExternalLink, FileSpreadsheet, GraduationCap, Linkedin, Mail, Search, Upload } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, Download, ExternalLink, FileSpreadsheet, Globe2, GraduationCap, Linkedin, Mail, MapPin, Plus, Search, Upload, X } from "lucide-react";
+import dynamic from "next/dynamic";
+import { placeLocation, US_STATES } from "@/lib/us-location";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +17,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useApi } from "@/hooks/use-api";
 import { useAppSession } from "@/hooks/session-context";
 import type { Alumnus, MembershipDetail } from "@cba/types";
+
+// The map ships its own US outline data (~100 KB), so load it only when shown.
+const AlumniMap = dynamic(() => import("@/components/alumni/AlumniMap"), {
+  ssr: false,
+  loading: () => <Skeleton className="aspect-[975/610] w-full" />,
+});
+
+const INDUSTRIES = [
+  "Consulting", "Finance", "Quant trading", "Tech", "Data science", "Product", "Healthcare",
+  "Consumer", "Government", "Startup", "Grad school", "Other",
+];
 
 function contactStatus(a: Alumnus): { label: string; variant: "success" | "warning" | "destructive" | "outline" } {
   if (a.personal_email) return { label: "Personal email on file", variant: "success" };
@@ -60,13 +73,17 @@ function linkedinHref(a: Alumnus): string {
 function toCsv(rows: Alumnus[]): string {
   const cols: (keyof Alumnus)[] = [
     "name", "grad_year", "personal_email", "cornell_email", "last_role_title", "major",
-    "current_company", "current_title", "location", "linkedin_url", "linkedin_checked_at", "notes",
+    "current_company", "current_title", "current_industry", "location", "linkedin_url", "linkedin_checked_at", "notes",
   ];
   const esc = (v: unknown) => {
     const s = v == null ? "" : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  return [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
+  const past = (r: Alumnus) => r.past_jobs.map((j) => job(j)).filter(Boolean).join("; ");
+  return [
+    [...cols, "past_companies"].join(","),
+    ...rows.map((r) => [...cols.map((c) => esc(r[c])), esc(past(r))].join(",")),
+  ].join("\n");
 }
 
 const AVATAR_PALETTE = [
@@ -110,6 +127,8 @@ export default function AlumniPage() {
   const [classFilter, setClassFilter] = useState("all");
   const [view, setView] = useState<"all" | "check" | "no_email">("all");
   const [company, setCompany] = useState<string | null>(null);
+  const [industry, setIndustry] = useState("all");
+  const [place, setPlace] = useState<string | null>(null); // a US state code, "abroad", or "unknown"
   const [selected, setSelected] = useState<Alumnus | null>(null);
   const [graduateOpen, setGraduateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -132,6 +151,34 @@ export default function AlumniPage() {
     return [...counts.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
   }, [alumni]);
   const toCheck = alumni.filter(needsCheck).length;
+  const industries = useMemo(
+    () => [...new Set(alumni.map((a) => a.current_industry).filter(Boolean) as string[])].sort(),
+    [alumni],
+  );
+
+  // Where they live: per US state, plus outside the US and unknown.
+  const places = useMemo(() => {
+    const byState: Record<string, number> = {};
+    const abroad: Record<string, number> = {};
+    let unknown = 0;
+    const keyOf = new Map<string, string>();
+    for (const a of alumni) {
+      const p = placeLocation(a.location);
+      if (p.kind === "us") {
+        byState[p.state] = (byState[p.state] ?? 0) + 1;
+        keyOf.set(a.id, p.state);
+      } else if (p.kind === "abroad") {
+        abroad[p.place] = (abroad[p.place] ?? 0) + 1;
+        keyOf.set(a.id, "abroad");
+      } else {
+        unknown += 1;
+        keyOf.set(a.id, "unknown");
+      }
+    }
+    const topStates = Object.entries(byState).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+    const abroadList = Object.entries(abroad).sort((x, y) => y[1] - x[1]);
+    return { byState, topStates, abroadList, abroadTotal: abroadList.reduce((n, [, c]) => n + c, 0), unknown, keyOf };
+  }, [alumni]);
   const reached = alumni.filter((a) => a.personal_email).length;
   const employed = alumni.filter((a) => a.current_company).length;
 
@@ -141,11 +188,13 @@ export default function AlumniPage() {
       (classFilter === "all" || a.grad_year === classFilter) &&
       (view === "all" || (view === "check" ? needsCheck(a) : !a.personal_email)) &&
       (!company || a.current_company === company) &&
+      (industry === "all" || a.current_industry === industry) &&
+      (!place || places.keyOf.get(a.id) === place) &&
       (!q ||
         [a.name, a.personal_email, a.cornell_email, a.current_company, a.current_title, a.location, a.last_role_title]
           .some((v) => (v ?? "").toLowerCase().includes(q))),
   );
-  const filtering = !!q || classFilter !== "all" || view !== "all" || !!company;
+  const filtering = !!q || classFilter !== "all" || view !== "all" || !!company || industry !== "all" || !!place;
 
   function exportCsv() {
     const blob = new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" });
@@ -219,6 +268,63 @@ export default function AlumniPage() {
         />
       </div>
 
+      {/* Where they live */}
+      {!isLoading && alumni.length > 0 && (
+        <div className="grid gap-4 rounded-lg border bg-white p-4 lg:grid-cols-[minmax(0,560px)_1fr]">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">
+              Where they live
+            </p>
+            <AlumniMap counts={places.byState} selected={place && place.length === 2 ? place : null} onSelect={setPlace} />
+          </div>
+          <div className="space-y-4 text-sm lg:border-l lg:pl-4">
+            <div>
+              <p className="mb-1.5 text-xs font-medium text-muted-foreground">Top states</p>
+              {places.topStates.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No US locations yet.</p>
+              ) : (
+                <ul className="space-y-0.5">
+                  {places.topStates.slice(0, 8).map(([code, n]) => (
+                    <li key={code}>
+                      <button
+                        onClick={() => setPlace(place === code ? null : code)}
+                        className={`flex w-full items-center gap-2 rounded px-1.5 py-1 text-left transition-colors hover:bg-muted ${place === code ? "bg-muted font-medium" : ""}`}
+                      >
+                        <span className="flex-1 truncate">{US_STATES[code]}</span>
+                        <span className="h-1.5 rounded-full bg-[#2f9558]" style={{ width: `${(n / places.topStates[0][1]) * 64}px` }} />
+                        <span className="w-6 text-right tabular-nums text-muted-foreground">{n}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {places.abroadTotal > 0 && (
+              <div>
+                <button
+                  onClick={() => setPlace(place === "abroad" ? null : "abroad")}
+                  className={`mb-1 flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-xs font-medium text-muted-foreground hover:bg-muted ${place === "abroad" ? "bg-muted" : ""}`}
+                >
+                  <Globe2 className="h-3.5 w-3.5" /> Outside the US
+                  <span className="ml-auto tabular-nums">{places.abroadTotal}</span>
+                </button>
+                <p className="px-1.5 text-xs text-muted-foreground">
+                  {places.abroadList.slice(0, 5).map(([p, n]) => `${p}${n > 1 ? ` (${n})` : ""}`).join(" · ")}
+                </p>
+              </div>
+            )}
+            {places.unknown > 0 && (
+              <button
+                onClick={() => setPlace(place === "unknown" ? null : "unknown")}
+                className={`flex w-full items-center rounded px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted ${place === "unknown" ? "bg-muted" : ""}`}
+              >
+                No location yet <span className="ml-auto tabular-nums">{places.unknown}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-72">
@@ -237,6 +343,25 @@ export default function AlumniPage() {
             {classes.map((c) => <SelectItem key={c} value={c}>Class of {c}</SelectItem>)}
           </SelectContent>
         </Select>
+        {industries.length > 0 && (
+          <Select value={industry} onValueChange={setIndustry}>
+            <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All industries</SelectItem>
+              {industries.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
+        {place && (
+          <button
+            onClick={() => setPlace(null)}
+            className="inline-flex items-center gap-1 rounded-full border bg-foreground px-2.5 py-1 text-xs text-background"
+          >
+            <MapPin className="h-3 w-3" />
+            {place === "abroad" ? "Outside the US" : place === "unknown" ? "No location" : US_STATES[place]}
+            <X className="h-3 w-3 opacity-70" />
+          </button>
+        )}
         <div className="flex rounded-md border bg-white p-0.5 text-xs">
           {([
             ["all", "Everyone"],
@@ -257,7 +382,7 @@ export default function AlumniPage() {
         {filtering && (
           <button
             className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-            onClick={() => { setSearch(""); setClassFilter("all"); setView("all"); setCompany(null); }}
+            onClick={() => { setSearch(""); setClassFilter("all"); setView("all"); setCompany(null); setIndustry("all"); setPlace(null); }}
           >
             Clear filters
           </button>
@@ -269,7 +394,7 @@ export default function AlumniPage() {
           <span className="flex items-center gap-1 text-xs text-muted-foreground mr-1">
             <Building2 className="h-3.5 w-3.5" /> Where they work
           </span>
-          {employers.slice(0, 12).map(([name, n]) => (
+          {employers.slice(0, 10).map(([name, n]) => (
             <button
               key={name}
               onClick={() => setCompany(company === name ? null : name)}
@@ -298,14 +423,19 @@ export default function AlumniPage() {
             )}
           </div>
         ) : (
+          <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/50">
-              <tr className="text-left text-xs text-muted-foreground">
+              <tr className="text-left text-xs text-muted-foreground whitespace-nowrap">
                 <th className="px-4 py-2.5 font-medium">Name</th>
-                <th className="px-4 py-2.5 font-medium">Class</th>
-                <th className="px-4 py-2.5 font-medium">Works at</th>
-                <th className="px-4 py-2.5 font-medium">Contact</th>
-                <th className="px-4 py-2.5 font-medium">LinkedIn</th>
+                <th className="px-2.5 py-2.5 font-medium">Class</th>
+                <th className="px-2.5 py-2.5 font-medium">Major</th>
+                <th className="px-2.5 py-2.5 font-medium">Current role</th>
+                <th className="px-2.5 py-2.5 font-medium">Industry</th>
+                <th className="px-2.5 py-2.5 font-medium">Location</th>
+                <th className="px-2.5 py-2.5 font-medium">Past companies</th>
+                <th className="px-2.5 py-2.5 font-medium">Personal email</th>
+                <th className="px-2.5 py-2.5 font-medium">LinkedIn</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -315,32 +445,47 @@ export default function AlumniPage() {
                 return (
                   <tr key={a.id} className="group cursor-pointer transition-colors hover:bg-muted/30" onClick={() => setSelected(a)}>
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5">
                         <Avatar name={a.name} />
                         <div className="min-w-0">
-                          <p className="font-medium leading-tight">{a.name}</p>
+                          <p className="whitespace-nowrap font-medium leading-tight">{a.name}</p>
                           <p className="truncate text-xs text-muted-foreground">{a.last_role_title ?? "Member"}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 tabular-nums text-muted-foreground">{a.grad_year ?? "—"}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-2.5 py-3 tabular-nums text-muted-foreground">{a.grad_year ?? "—"}</td>
+                    <td className="px-2.5 py-3 text-muted-foreground max-w-[10rem] truncate" title={a.major ?? undefined}>{a.major ?? "—"}</td>
+                    <td className="px-2.5 py-3 min-w-[11rem]">
                       {a.current_company || a.current_title ? (
                         <div className="min-w-0">
                           <p className="font-medium leading-tight">{a.current_company ?? "—"}</p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {[a.current_title, a.location].filter(Boolean).join(" · ") || "\u00a0"}
-                          </p>
+                          <p className="truncate text-xs text-muted-foreground">{a.current_title ?? "\u00a0"}</p>
                         </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">Unknown</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-2.5 py-3 whitespace-nowrap">
+                      {a.current_industry ? (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{a.current_industry}</span>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </td>
+                    <td className="px-2.5 py-3 whitespace-nowrap text-muted-foreground">{a.location ?? "—"}</td>
+                    <td className="px-2.5 py-3 text-xs text-muted-foreground max-w-[12rem]">
+                      {a.past_jobs.length ? (
+                        <span className="line-clamp-2" title={a.past_jobs.map((j) => job(j)).join(", ")}>
+                          {a.past_jobs.map((j) => j.company ?? j.title).filter(Boolean).join(", ")}
+                        </span>
+                      ) : "—"}
+                    </td>
+                    <td className="px-2.5 py-3 whitespace-nowrap">
                       {a.personal_email ? (
                         <a
                           href={`mailto:${a.personal_email}`}
-                          className="text-sm hover:underline"
+                          className="block max-w-[13rem] truncate text-sm hover:underline"
+                          title={a.personal_email}
                           onClick={(e) => e.stopPropagation()}
                         >
                           {a.personal_email}
@@ -349,26 +494,29 @@ export default function AlumniPage() {
                         <Badge variant={s.variant}>{s.label}</Badge>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-2.5 py-3 whitespace-nowrap">
                       <div className="flex items-center gap-2.5">
                         <a
                           href={linkedinHref(a)}
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          title={a.linkedin_url ? "Open LinkedIn profile" : "Search LinkedIn"}
-                          className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs transition-colors ${
+                          title={a.linkedin_url ? "Open LinkedIn profile" : "Search LinkedIn for them"}
+                          className={`inline-flex h-7 items-center gap-1 rounded-md border px-1.5 text-xs transition-colors ${
                             a.linkedin_url
                               ? "border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100"
                               : "text-muted-foreground hover:bg-muted"
                           }`}
                         >
                           {a.linkedin_url ? <Linkedin className="h-3.5 w-3.5" /> : <Search className="h-3 w-3" />}
-                          {a.linkedin_url ? "Profile" : "Find"}
+                          {!a.linkedin_url && "Find"}
                         </a>
-                        <span className={`flex items-center gap-1 text-xs ${stale ? "text-amber-600" : "text-muted-foreground"}`}>
+                        <span
+                          className={`flex items-center gap-1 text-xs ${stale ? "text-amber-600" : "text-muted-foreground"}`}
+                          title={`LinkedIn last checked ${ago(a.linkedin_checked_at)}`}
+                        >
                           <span className={`h-1.5 w-1.5 rounded-full ${stale ? "bg-amber-500" : "bg-emerald-500"}`} />
-                          {a.linkedin_checked_at ? ago(a.linkedin_checked_at) : "never checked"}
+                          {a.linkedin_checked_at ? ago(a.linkedin_checked_at).replace(" ago", "") : "never"}
                         </span>
                       </div>
                     </td>
@@ -377,6 +525,7 @@ export default function AlumniPage() {
               })}
             </tbody>
           </table>
+          </div>
         )}
       </div>
       {!isLoading && rows.length > 0 && (
@@ -403,21 +552,30 @@ function AlumnusDialog({ alum, canManage, onClose }: { alum: Alumnus; canManage:
   const qc = useQueryClient();
   const [form, setForm] = useState({
     personal_email: alum.personal_email ?? "",
+    grad_year: alum.grad_year ?? "",
+    major: alum.major ?? "",
     current_company: alum.current_company ?? "",
     current_title: alum.current_title ?? "",
+    current_industry: alum.current_industry ?? "",
     location: alum.location ?? "",
     linkedin_url: alum.linkedin_url ?? "",
     notes: alum.notes ?? "",
   });
+  const [pastJobs, setPastJobs] = useState(
+    alum.past_jobs.map((j) => ({ company: j.company ?? "", title: j.title ?? "" })),
+  );
   const [confirm, setConfirm] = useState<"restore" | "delete" | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["alumni"] });
 
   const save = useMutation({
     meta: { successMessage: "Saved" },
     mutationFn: () =>
-      api.patch<Alumnus>(`/ops/v1/alumni/${alum.id}`, Object.fromEntries(
-        Object.entries(form).map(([k, v]) => [k, v.trim() || null]),
-      )),
+      api.patch<Alumnus>(`/ops/v1/alumni/${alum.id}`, {
+        ...Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim() || null])),
+        past_jobs: pastJobs
+          .map((j) => ({ company: j.company.trim() || null, title: j.title.trim() || null }))
+          .filter((j) => j.company || j.title),
+      }),
     onSuccess: async () => { await refresh(); onClose(); },
   });
   const resend = useMutation({
@@ -448,16 +606,16 @@ function AlumnusDialog({ alum, canManage, onClose }: { alum: Alumnus; canManage:
   });
 
   const s = contactStatus(alum);
-  const field = (key: keyof typeof form, label: string, placeholder = "") => (
+  const field = (key: keyof typeof form, label: string, placeholder = "", list?: string) => (
     <div className="space-y-1">
       <Label className="text-xs">{label}</Label>
-      <Input value={form[key]} placeholder={placeholder} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+      <Input value={form[key]} placeholder={placeholder} list={list} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
     </div>
   );
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{alum.name}</DialogTitle>
           <p className="text-xs text-muted-foreground">
@@ -504,34 +662,68 @@ function AlumnusDialog({ alum, canManage, onClose }: { alum: Alumnus; canManage:
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <datalist id="industry-options">
+          {INDUSTRIES.map((i) => <option key={i} value={i} />)}
+        </datalist>
+        <div className="grid grid-cols-3 gap-3">
           <div className="col-span-2">{field("personal_email", "Personal email", "name@gmail.com")}</div>
-          {field("current_title", "Title")}
-          {field("current_company", "Company")}
+          {field("grad_year", "Grad year", "2026")}
+          <div className="col-span-3">{field("major", "Major")}</div>
+          {field("current_title", "Current role", "Analyst")}
+          {field("current_company", "Current company")}
+          {field("current_industry", "Industry", "Consulting", "industry-options")}
           {field("location", "Location", "New York, NY")}
-          {field("linkedin_url", "LinkedIn URL", "linkedin.com/in/…")}
-          <div className="col-span-2 space-y-1">
-            <Label className="text-xs">Notes</Label>
-            <Textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-          </div>
+          <div className="col-span-2">{field("linkedin_url", "LinkedIn URL", "linkedin.com/in/…")}</div>
         </div>
         <p className="text-[11px] leading-snug text-muted-foreground">
-          Changing their title or company saves the old one to their work history and marks LinkedIn as checked.
+          Changing their role or company moves the old one into past companies and marks LinkedIn as checked.
         </p>
 
-        {alum.past_jobs.length > 0 && (
-          <div className="space-y-1 text-xs">
-            <p className="font-medium">Work history</p>
-            <ul className="space-y-0.5 text-muted-foreground">
-              {alum.past_jobs.map((j, i) => (
-                <li key={i} className="flex justify-between gap-3">
-                  <span>{job(j) || "—"}</span>
-                  <span className="shrink-0">until {new Date(j.ended_at).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</span>
-                </li>
-              ))}
-            </ul>
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <Label className="text-xs">Past companies <span className="font-normal text-muted-foreground">(most recent first)</span></Label>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => setPastJobs([...pastJobs, { company: "", title: "" }])}
+            >
+              <Plus className="h-3 w-3" /> Add
+            </button>
           </div>
-        )}
+          {pastJobs.length === 0 ? (
+            <p className="text-xs text-muted-foreground">None yet.</p>
+          ) : (
+            pastJobs.map((j, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <Input
+                  className="h-8 text-sm"
+                  placeholder="Company"
+                  value={j.company}
+                  onChange={(e) => setPastJobs(pastJobs.map((x, k) => (k === i ? { ...x, company: e.target.value } : x)))}
+                />
+                <Input
+                  className="h-8 text-sm"
+                  placeholder="Role (optional)"
+                  value={j.title}
+                  onChange={(e) => setPastJobs(pastJobs.map((x, k) => (k === i ? { ...x, title: e.target.value } : x)))}
+                />
+                <button
+                  type="button"
+                  aria-label="Remove"
+                  className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  onClick={() => setPastJobs(pastJobs.filter((_, k) => k !== i))}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs">Notes</Label>
+          <Textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+        </div>
 
         {canManage && (
           <div className="border-t pt-3 text-xs">
@@ -687,13 +879,14 @@ function GraduateDialog({ onClose }: { onClose: () => void }) {
 
 type PreviewRow = Omit<Alumnus, "id" | "user_id" | "membership_id" | "headshot_url" | "graduated_at" | "responded_at" |
   "invite_sent_at" | "invite_error" | "work_updated_at" | "linkedin_checked_at" | "past_jobs"> & {
+  past_jobs: { company: string | null; title: string | null }[];
   duplicate_of: string | null;
   duplicate_name: string | null;
 };
 
 const IMPORT_FIELDS = [
   "name", "cornell_email", "personal_email", "grad_year", "last_role_title", "major",
-  "current_company", "current_title", "location", "linkedin_url", "notes",
+  "current_company", "current_title", "current_industry", "location", "linkedin_url", "notes", "past_jobs",
 ] as const;
 
 function ImportDialog({ onClose }: { onClose: () => void }) {
@@ -818,7 +1011,9 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
                     <th className="px-3 py-2 font-medium">Class</th>
                     <th className="px-3 py-2 font-medium">Emails</th>
                     <th className="px-3 py-2 font-medium">Works at</th>
-                    <th className="px-3 py-2 font-medium">CBA role</th>
+                    <th className="px-3 py-2 font-medium">Industry</th>
+                    <th className="px-3 py-2 font-medium">Location</th>
+                    <th className="px-3 py-2 font-medium">Past companies</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -838,7 +1033,11 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
                         {[r.personal_email, r.cornell_email].filter(Boolean).join(", ") || "—"}
                       </td>
                       <td className="px-3 py-2">{job(r) || <span className="text-muted-foreground">—</span>}</td>
-                      <td className="px-3 py-2 text-muted-foreground">{r.last_role_title ?? "—"}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{r.current_industry ?? "—"}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{r.location ?? "—"}</td>
+                      <td className="px-3 py-2 text-muted-foreground">
+                        {r.past_jobs.map((j) => j.company ?? j.title).filter(Boolean).join(", ") || "—"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

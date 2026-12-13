@@ -22,7 +22,15 @@ per person in the file:
 - personal_email: another email address for them, lowercased, else null.
 - grad_year: four-digit graduation year ("'24", "2024", "Class of 2024" -> "2024"), else null.
 - last_role_title: their role in CBA (e.g. "Project Manager"), else null.
-- major, current_company, current_title, location: as written, else null.
+- major: as written, else null.
+- location: where they live now. US: "City, ST" with the two-letter state ("NYC" -> \
+"New York, NY"). Elsewhere: "City, Country". Null if not given.
+- current_company, current_title: where they work now and their role there, else null.
+- current_industry: the industry of their current job in a word or two (e.g. "Consulting", \
+"Finance", "Tech", "Quant trading", "Healthcare", "Grad school"), taken from the file or obvious \
+from the company; null if unclear.
+- past_jobs: earlier jobs or internships listed for them, most recent first, as \
+{company, title}; empty if none.
 - linkedin_url: their LinkedIn profile URL, else null.
 - notes: anything else in the row worth keeping, in a few words, else null.
 
@@ -33,8 +41,14 @@ should double-check, such as a skipped row or two people who look like the same 
 _NULLABLE = {"anyOf": [{"type": "string"}, {"type": "null"}]}
 _FIELDS = [
     "name", "cornell_email", "personal_email", "grad_year", "last_role_title", "major",
-    "current_company", "current_title", "location", "linkedin_url", "notes",
+    "current_company", "current_title", "current_industry", "location", "linkedin_url", "notes",
 ]
+_PAST_JOB = {
+    "type": "object",
+    "properties": {"company": _NULLABLE, "title": _NULLABLE},
+    "required": ["company", "title"],
+    "additionalProperties": False,
+}
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -42,8 +56,11 @@ SCHEMA = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {f: ({"type": "string"} if f == "name" else _NULLABLE) for f in _FIELDS},
-                "required": _FIELDS,
+                "properties": {
+                    **{f: ({"type": "string"} if f == "name" else _NULLABLE) for f in _FIELDS},
+                    "past_jobs": {"type": "array", "items": _PAST_JOB},
+                },
+                "required": [*_FIELDS, "past_jobs"],
                 "additionalProperties": False,
             },
         },
