@@ -49,8 +49,10 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
 
   return (
     <main className="container-section py-12">
+      {/* scroll={false}: the team page puts you back where you were (TeamScrollRestore). */}
       <Link
         href="/team"
+        scroll={false}
         className="inline-flex items-center gap-1 text-sm text-cba-green hover:text-cba-green-dark mb-8"
       >
         ← Back to team

@@ -1,5 +1,6 @@
 import type { MemberPublic } from "@cba/types";
 import { MemberCard } from "./MemberCard";
+import { TeamScrollRestore } from "./TeamScrollRestore";
 
 interface TeamGridProps {
   eboard: MemberPublic[];
@@ -42,6 +43,7 @@ export function TeamGrid({ eboard, directors, pms, analysts, abroad }: TeamGridP
   const sortedEboard = [...eboard].sort((a, b) => eboardOrder(a.role_title) - eboardOrder(b.role_title));
   return (
     <section className="container-section py-16 space-y-16" aria-label="Team">
+      <TeamScrollRestore />
       <GroupSection title="Executive Board" members={sortedEboard} cols="sm:grid-cols-2 lg:grid-cols-4" />
       <GroupSection title="Directors" members={[...directors].sort(byName)} cols="sm:grid-cols-2 lg:grid-cols-4" />
       <GroupSection title="Project Managers" members={[...pms].sort(byName)} cols="sm:grid-cols-2 lg:grid-cols-4" />
