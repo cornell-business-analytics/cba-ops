@@ -5,6 +5,7 @@ from app.db.base import Base
 from app.main import app
 from app.models.demographics import MemberDemographics
 from app.models.membership import Membership
+from app.models.setting import SiteSetting
 from app.models.user import User, UserRole
 from app.modules.ops.demographics import race_bucket
 from app.modules.ops.deps import get_current_user
@@ -12,7 +13,7 @@ from app.modules.ops.deps import get_current_user
 
 async def _setup(db_session, extra_active=0, answers=()):
     await db_session.run_sync(lambda s: Base.metadata.create_all(
-        s.connection(), tables=[Membership.__table__, MemberDemographics.__table__]))
+        s.connection(), tables=[Membership.__table__, MemberDemographics.__table__, SiteSetting.__table__]))
     me = await app.dependency_overrides[get_current_user](x_test_user="member")
     eb = await app.dependency_overrides[get_current_user](x_test_user="eboard")
     db_session.add_all([me, eb])
@@ -90,3 +91,20 @@ def test_race_buckets_follow_cornell_rules():
     assert race_bucket(["black"], None) == "black"
     assert race_bucket(["prefer_not"], None) == "unknown"
     assert race_bucket([], None) == "unknown"
+
+
+async def test_eboard_can_enter_their_own_estimate(db_session, member_client, eboard_client):
+    await _setup(db_session)
+    body = {"gender": {"woman": 20, "man": 25}, "race": {"asian": 15, "white": 18, "black": 4, "hispanic": 5}}
+    assert (await member_client.put("/ops/v1/demographics/estimate", json=body)).status_code == 403
+    before = (await eboard_client.get("/ops/v1/demographics/summary")).json()["estimate"]
+    assert before["source"].startswith("Estimated from member names")
+    r = await eboard_client.put("/ops/v1/demographics/estimate", json=body)
+    assert r.status_code == 200
+    est = (await eboard_client.get("/ops/v1/demographics/summary")).json()["estimate"]
+    assert est["gender"] == {"woman": 20, "man": 25} and est["race"]["black"] == 4
+    assert est["n"] == 45 and est["source"].startswith("Entered by")
+    # Bad input: negative, unknown group, or nothing at all.
+    for bad in ({"gender": {"woman": -1}, "race": {}}, {"gender": {"robot": 3}, "race": {}},
+                {"gender": {"woman": 0}, "race": {}}):
+        assert (await eboard_client.put("/ops/v1/demographics/estimate", json=bad)).status_code == 422

@@ -5,6 +5,7 @@ import { Lock } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
+import { EstimateDialog } from "./EstimateDialog";
 import {
   GENDER_LABELS,
   RACE_BUCKET_LABELS,
@@ -111,16 +112,19 @@ export function DiversitySection() {
 
   const { responded, active_members: active } = data;
   const enough = responded >= Math.max(5, Math.ceil(active / 2));
-  const genderLabels = { ...GENDER_LABELS, unknown: "Unclear from name" } as Record<string, string>;
   const est = data.estimate;
+  const manual = !!est.manual;
+  const showEstimate = manual || !enough;
+  const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+  const genderLabels = { ...GENDER_LABELS, unknown: manual ? "Unsure" : "Unclear from name" } as Record<string, string>;
   // In the estimate, "unknown" means the name wasn't recognised, which isn't the
   // same thing as Cornell's "race unknown", so it gets its own label and no tick.
   // Groups that round to nobody are left out.
   const estRace = Object.fromEntries(Object.entries(est.race).filter(([, v]) => Math.round(v) > 0));
   const { unknown: _cornellUnknown, ...cornellKnown } = data.cornell.race;
-  const gEst = toRows(est.gender, est.n, genderLabels, data.cornell.gender, GENDER_ORDER);
+  const gEst = toRows(est.gender, sum(est.gender), genderLabels, data.cornell.gender, GENDER_ORDER);
   const rEst = toRows(
-    estRace, est.n, { ...RACE_BUCKET_LABELS, unknown: "Name not recognised" }, cornellKnown, RACE_ORDER,
+    estRace, sum(est.race), { ...RACE_BUCKET_LABELS, unknown: manual ? "Unsure" : "Name not recognised" }, cornellKnown, RACE_ORDER,
   );
   const gSelf = toRows(data.gender, responded, GENDER_LABELS, data.cornell.gender, GENDER_ORDER);
   const rSelf = toRows(data.race, responded, RACE_BUCKET_LABELS, data.cornell.race, RACE_ORDER);
@@ -143,6 +147,7 @@ export function DiversitySection() {
             Members add their own answers on their profile. Groups under {data.min_group} are hidden.
           </p>
         </div>
+        <EstimateDialog estimate={est} active={active} />
       </div>
 
       {responded > 0 && (
@@ -158,12 +163,14 @@ export function DiversitySection() {
         </div>
       )}
 
-      {!enough && (
+      {showEstimate && (
         <>
-          <p className="text-xs text-muted-foreground">
-            Until at least half the club has answered, here is the one-time estimate from names. It is a rough
-            guide: it can&apos;t tell Black from White surnames well and can&apos;t detect international students.
-          </p>
+          {!manual && (
+            <p className="text-xs text-muted-foreground">
+              Until at least half the club has answered, here is the one-time estimate from names. It is a rough
+              guide: it can&apos;t tell Black from White surnames well and can&apos;t detect international students.
+            </p>
+          )}
           <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
             <Card>
               <CardHeader><CardTitle className="text-foreground">Gender · estimated</CardTitle></CardHeader>
@@ -178,7 +185,7 @@ export function DiversitySection() {
       )}
 
       <p className="text-[11px] text-muted-foreground">
-        Tick = Cornell. {data.cornell.source}.{!enough && ` Estimate: ${est.source}.`}
+        Tick = Cornell. {data.cornell.source}.{showEstimate && ` Estimate: ${est.source}.`}
       </p>
     </section>
   );
