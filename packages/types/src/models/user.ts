@@ -7,6 +7,8 @@ export interface User {
   role: UserRole;
   is_active: boolean;
   role_title?: string | null;
+  /** The user's active membership, for linking to their own profile. */
+  membership_id?: string | null;
 }
 
 export interface UserSession {
