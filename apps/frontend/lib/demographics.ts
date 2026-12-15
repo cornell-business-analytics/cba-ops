@@ -51,5 +51,5 @@ export interface DemographicsSummary {
   gender: Record<string, number | null>;
   race: Record<string, number | null>;
   cornell: { source: string; gender: Record<string, number>; race: Record<string, number> };
-  estimate: { source: string; n: number; gender: Record<string, number>; race: Record<string, number> };
+  estimate: { source: string; n: number; manual?: boolean; gender: Record<string, number>; race: Record<string, number> };
 }

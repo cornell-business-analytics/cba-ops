@@ -7,16 +7,18 @@ Privacy rules, enforced here and nowhere else:
 - Individual answers are never returned to anyone but their owner.
 """
 from collections import Counter
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, NonNegativeInt, field_validator, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.models.demographics import MemberDemographics
 from app.models.membership import Membership
+from app.models.setting import SiteSetting
 from app.models.user import User, UserRole
 from app.modules.ops.deps import get_current_user, require_role
 
@@ -39,10 +41,12 @@ CORNELL = {
     },
 }
 
-# One-time estimate made Dec 2026, before members could self-report: first names
+# Default estimate, made Dec 2026, before members could self-report: first names
 # (gender-guesser) and surnames (US Census surname model), summed as totals.
 # Deliberately stored only as club totals, never per person. Shown until enough
 # members have answered themselves. Expected counts out of 45 active members.
+# E-board can replace it with their own headcounts (PUT /estimate).
+ESTIMATE_KEY = "demographics_estimate"
 ESTIMATE = {
     "source": "Estimated from member names, Dec 2026 (45 active members)",
     "n": 45,
@@ -64,6 +68,25 @@ class MyDemographics(BaseModel):
     def clean_race(cls, v: list[str]) -> list[str]:
         v = list(dict.fromkeys(v))  # de-dupe, keep order
         return ["prefer_not"] if "prefer_not" in v else v
+
+
+EstGender = Literal["woman", "man", "non_binary", "unknown"]
+EstRace = Literal[
+    "asian", "white", "hispanic", "black", "two_or_more", "international",
+    "native_american", "pacific_islander", "mena", "unknown",
+]
+
+
+class EstimateIn(BaseModel):
+    """Headcounts e-board types in themselves. Gender and race totals may differ."""
+    gender: dict[EstGender, NonNegativeInt]
+    race: dict[EstRace, NonNegativeInt]
+
+    @model_validator(mode="after")
+    def not_empty(self):
+        if not any(self.gender.values()) and not any(self.race.values()):
+            raise ValueError("Enter at least one number")
+        return self
 
 
 def race_bucket(race: list[str], is_international: bool | None) -> str:
@@ -117,6 +140,7 @@ async def summary(
 ):
     active_ids = select(Membership.user_id).where(Membership.is_active.is_(True))
     active = await db.scalar(select(func.count()).select_from(active_ids.subquery())) or 0
+    saved = await db.get(SiteSetting, ESTIMATE_KEY)
     rows = (
         await db.execute(select(MemberDemographics).where(MemberDemographics.user_id.in_(active_ids)))
     ).scalars().all()
@@ -135,5 +159,28 @@ async def summary(
         "gender": _suppress(dict(gender)),
         "race": _suppress(dict(race)),
         "cornell": CORNELL,
-        "estimate": ESTIMATE,
+        "estimate": saved.value if saved else ESTIMATE,
     }
+
+
+@router.put("/estimate")
+async def set_estimate(
+    body: EstimateIn,
+    user: User = Depends(require_role(UserRole.eboard)),
+    db: AsyncSession = Depends(get_db),
+):
+    now = datetime.now(UTC)
+    value = {
+        "source": f"Entered by {user.name}, {now:%b} {now.day}, {now.year}",
+        "manual": True,
+        "n": sum(body.gender.values()),
+        "gender": body.gender,
+        "race": body.race,
+    }
+    row = await db.get(SiteSetting, ESTIMATE_KEY)
+    if row is None:
+        db.add(SiteSetting(key=ESTIMATE_KEY, value=value))
+    else:
+        row.value = value
+    await db.commit()
+    return value
