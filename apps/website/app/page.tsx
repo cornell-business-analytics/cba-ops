@@ -77,15 +77,15 @@ export default async function HomePage() {
         </section>
       ))}
 
-      <section className="bg-cba-green text-white" aria-label="Call to action">
+      <section className="bg-blue-600 text-white" aria-label="Call to action">
         <div className="container-section py-16 text-center">
           <h2 className="font-display text-3xl font-bold">Ready to join?</h2>
-          <p className="mt-4 text-lg text-green-100">
+          <p className="mt-4 text-lg text-blue-100">
             Applications open each semester. Check back in the fall for recruitment details!
           </p>
           <Link
             href="/recruitment"
-            className="mt-8 inline-block rounded-md bg-white px-8 py-3 text-sm font-semibold text-cba-green transition-colors hover:bg-green-50"
+            className="mt-8 inline-block rounded-md bg-white px-8 py-3 text-sm font-semibold text-blue-600 transition-colors hover:bg-blue-50"
           >
             Learn how to apply
           </Link>
