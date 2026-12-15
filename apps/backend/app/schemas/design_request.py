@@ -4,6 +4,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, field_validator
 
+from app.services.storage import asset_url
+
 _SAFE_PATH = re.compile(r"^[\w\-./]+\.(png|jpg|jpeg|gif|webp|avif|svg)$", re.IGNORECASE)
 
 
@@ -29,6 +31,11 @@ class DesignRequestPublic(BaseModel):
     requested_by_id: uuid.UUID | None
     description: str
     attachment_url: str | None
+
+    @field_validator("attachment_url", mode="before")
+    @classmethod
+    def proxy_attachment(cls, v: str | None) -> str | None:
+        return asset_url(v)
     target_path: str | None
     status: str
 

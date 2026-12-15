@@ -20,13 +20,15 @@ from app.schemas.event import EventPublic
 from app.schemas.member import MemberPublic
 from app.schemas.page import PagePublic
 from app.services.images import THUMB_WIDTHS, make_thumbnail
-from app.services.storage import r2_client
+from app.services.storage import is_private, r2_client, verify_signature
 
 router = APIRouter(tags=["web"])
 logger = logging.getLogger(__name__)
 
 
 _IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}
+# Signed links: browser may cache until the link expires; shared caches may not.
+_PRIVATE = {"Cache-Control": "private, max-age=86400"}
 
 
 _r2 = r2_client  # sync endpoint below runs in FastAPI's threadpool
@@ -38,7 +40,12 @@ def _get(key: str):
 
 
 @router.get("/assets/{key:path}", include_in_schema=False)
-def proxy_asset(key: str, w: int | None = Query(default=None)):
+def proxy_asset(
+    key: str,
+    w: int | None = Query(default=None),
+    exp: str | None = Query(default=None),
+    sig: str | None = Query(default=None),
+):
     """Serve R2 assets through the backend using credentials — no public bucket access needed.
 
     `?w=N` returns a WebP thumbnail N px wide (N must be in THUMB_WIDTHS). The
@@ -47,6 +54,13 @@ def proxy_asset(key: str, w: int | None = Query(default=None)):
     """
     if not settings.R2_ACCESS_KEY_ID:
         raise HTTPException(status_code=503, detail="Asset storage not configured")
+    # Applicant photos need a signed link from the ops API (see storage.asset_url).
+    # Same 404 as a missing file, so the endpoint doesn't reveal which keys exist.
+    private = is_private(key)
+    # Stored thumbnails are only reachable through their original's signed link.
+    if private and (key.startswith("thumbs/") or not verify_signature(key, exp, sig)):
+        raise HTTPException(status_code=404, detail="Asset not found")
+    headers = _PRIVATE if private else _IMMUTABLE
     if w is not None and w not in THUMB_WIDTHS:
         raise HTTPException(status_code=400, detail=f"w must be one of {list(THUMB_WIDTHS)}")
 
@@ -54,7 +68,7 @@ def proxy_asset(key: str, w: int | None = Query(default=None)):
         thumb_key = f"thumbs/w{w}/{key}.webp"
         try:
             body, _ = _get(thumb_key)
-            return Response(content=body, media_type="image/webp", headers=_IMMUTABLE)
+            return Response(content=body, media_type="image/webp", headers=headers)
         except ClientError as e:
             if e.response["Error"]["Code"] not in ("NoSuchKey", "404"):
                 raise HTTPException(status_code=502, detail="Could not fetch asset") from e
@@ -69,7 +83,7 @@ def proxy_asset(key: str, w: int | None = Query(default=None)):
             thumb = make_thumbnail(original, w)
         except (UnidentifiedImageError, OSError):
             # Not an image we can resize: serve the original untouched.
-            return Response(content=original, media_type=content_type, headers=_IMMUTABLE)
+            return Response(content=original, media_type=content_type, headers=headers)
         try:
             _r2().put_object(
                 Bucket=settings.R2_BUCKET_NAME, Key=thumb_key, Body=thumb,
@@ -77,7 +91,7 @@ def proxy_asset(key: str, w: int | None = Query(default=None)):
             )
         except ClientError:
             logger.warning("thumbnail store failed for %s", thumb_key)
-        return Response(content=thumb, media_type="image/webp", headers=_IMMUTABLE)
+        return Response(content=thumb, media_type="image/webp", headers=headers)
 
     try:
         body, content_type = _get(key)
@@ -85,7 +99,7 @@ def proxy_asset(key: str, w: int | None = Query(default=None)):
         if e.response["Error"]["Code"] in ("NoSuchKey", "404"):
             raise HTTPException(status_code=404, detail="Asset not found") from e
         raise HTTPException(status_code=502, detail="Could not fetch asset") from e
-    return Response(content=body, media_type=content_type, headers=_IMMUTABLE)
+    return Response(content=body, media_type=content_type, headers=headers)
 
 
 @router.get("/health")

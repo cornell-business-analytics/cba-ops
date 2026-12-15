@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.schemas.member import _proxy_url
+from app.services.storage import asset_url as _proxy_url
 
 # Loose on purpose (one @, no spaces, a dot in the domain): a human reads it.
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
