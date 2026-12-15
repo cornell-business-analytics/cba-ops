@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
-import { Inter, Poppins } from "next/font/google";
+import { Poppins } from "next/font/google";
 import { auth } from "@/auth";
 import { Providers } from "./providers";
 import { themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
-// Inter for the interface (dense tables, forms); Poppins kept for headings and the brand.
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+// Poppins everywhere, matching the brand and the public website's headings.
 const poppins = Poppins({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-display",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
   display: "swap",
 });
 
@@ -26,7 +25,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className={`${inter.variable} ${poppins.variable} font-sans`}>
+      <body className={`${poppins.variable} font-sans`}>
         <Providers session={session}>{children}</Providers>
       </body>
     </html>

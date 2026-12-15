@@ -83,8 +83,6 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-    /* Inter: straight-sided 1, open digits, disambiguated l/I. */
-    font-feature-settings: "rlig" 1, "calt" 1, "cv11" 1, "ss01" 1;
   }
   h1, h2, h3 {
     text-wrap: balance;

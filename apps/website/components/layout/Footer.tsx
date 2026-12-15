@@ -13,7 +13,7 @@ export function Footer() {
           </div>
 
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wider text-gray-400">
+            <p className="text-sm font-semibold text-white">
               Navigation
             </p>
             <ul className="mt-3 space-y-2 text-sm">
@@ -34,7 +34,7 @@ export function Footer() {
           </div>
 
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wider text-gray-400">
+            <p className="text-sm font-semibold text-white">
               Connect
             </p>
             <ul className="mt-3 space-y-2 text-sm text-gray-300">

@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildMetadata(page, {
     title: "About",
     description:
-      "Learn about Cornell Business Analytics — our history, mission, and approach to analytics consulting.",
+      "The history, mission and analytics consulting approach of Cornell Business Analytics.",
   });
 }
 

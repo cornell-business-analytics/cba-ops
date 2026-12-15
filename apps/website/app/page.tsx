@@ -40,7 +40,7 @@ export default async function HomePage() {
 
       <section className="bg-cba-gray" aria-label="Mission">
         <div className="container-section py-24 text-center">
-          <p className="text-xs font-semibold uppercase tracking-widest text-cba-green">Our mission</p>
+          <h2 className="font-display text-lg font-semibold text-cba-green">Our mission</h2>
           <p className="mx-auto mt-6 max-w-3xl font-display text-3xl font-bold leading-snug text-cba-dark sm:text-4xl lg:text-5xl">
             Data-driven decision-making is central to how successful organizations operate.
           </p>
@@ -70,8 +70,7 @@ export default async function HomePage() {
           </div>
           <div className={`w-full md:w-1/2 flex items-center bg-white ${i % 2 === 1 ? "md:order-1" : ""}`}>
             <div className="px-8 py-10 sm:py-14 md:px-16 lg:px-20">
-              <p className="text-xs font-semibold uppercase tracking-widest text-cba-green">0{i + 1}</p>
-              <h2 className="mt-3 font-display text-3xl font-bold text-cba-dark lg:text-4xl">{title}</h2>
+              <h2 className="font-display text-3xl font-bold text-cba-dark lg:text-4xl">{title}</h2>
             </div>
           </div>
         </section>
