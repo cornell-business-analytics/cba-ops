@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAppSession } from "@/hooks/session-context";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ImageIcon, Type, ImagePlus } from "lucide-react";
@@ -42,7 +42,7 @@ function groupImages(paths: string[]): [string, { path: string; label: string }[
 export function RequestForm() {
   const session = useAppSession();
   const qc = useQueryClient();
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
 
   const [mode, setMode] = useState<Mode>("text");
   const [description, setDescription] = useState("");
@@ -55,7 +55,7 @@ export function RequestForm() {
 
   const { data: websiteImages = [], isLoading: imagesLoading, isError: imagesError } = useQuery<string[]>({
     queryKey: ["website-images"],
-    queryFn: () => api().get("/ops/v1/design-requests/website-images"),
+    queryFn: () => api.get("/ops/v1/design-requests/website-images"),
     enabled: !!session?.accessToken && mode === "image",
     staleTime: 5 * 60 * 1000,
     retry: false,
@@ -87,7 +87,7 @@ export function RequestForm() {
         path = customPath;
       }
 
-      return api().post("/ops/v1/design-requests", {
+      return api.post("/ops/v1/design-requests", {
         description: desc,
         attachment_url: attachment,
         target_path: path,
@@ -110,7 +110,7 @@ export function RequestForm() {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const result = await createApi(session?.accessToken).postForm("/ops/v1/assets/upload", formData);
+      const result = await api.postForm("/ops/v1/assets/upload", formData);
       setAttachmentUrl((result as { public_url: string }).public_url);
     } catch {
       setUploadError("Upload failed — try again.");

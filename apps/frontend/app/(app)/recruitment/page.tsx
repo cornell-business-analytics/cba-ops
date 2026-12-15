@@ -8,15 +8,15 @@ import Image from "next/image";
 import { Search, Plus, FileSpreadsheet, ChevronRight, Users, Check, ExternalLink, FileDown, RefreshCw, Settings, Trash2, ClipboardList, AlertCircle, XCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/recruitment/StatusBadge";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import type { CandidateStatus } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Page } from "@/components/layout/Page";
+import { hasRole } from "@/lib/roles";
 
 interface ApplicationCycle {
   id: string;
@@ -88,10 +88,10 @@ function toSheetUrl(raw: string): string {
 
 export default function RecruitmentPage() {
   const session = useAppSession();
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
   const qc = useQueryClient();
 
-  const canManage = session?.role === "recruitment" || session?.role === "eboard" || session?.role === "director";
+  const canManage = hasRole(session?.role, "director");
 
   const [selectedCycleId, setSelectedCycleId] = useState<string>("");
   const [search, setSearch] = useState("");
@@ -129,27 +129,27 @@ export default function RecruitmentPage() {
 
   const { data: cycles = [], isLoading: cyclesLoading } = useQuery<ApplicationCycle[]>({
     queryKey: ["app-cycles"],
-    queryFn: () => api().get("/ops/v1/cycles"),
+    queryFn: () => api.get("/ops/v1/cycles"),
     enabled: !!session?.accessToken,
   });
 
   const { data: candidates = [], isLoading: candidatesLoading } = useQuery<Candidate[]>({
     queryKey: ["candidates", selectedCycleId],
-    queryFn: () => api().get(`/ops/v1/candidates?cycle_id=${selectedCycleId}`),
+    queryFn: () => api.get(`/ops/v1/candidates?cycle_id=${selectedCycleId}`),
     enabled: !!session?.accessToken && !!selectedCycleId,
   });
 
   const { data: rounds = [] } = useQuery<InterviewRound[]>({
     queryKey: ["rounds", selectedCycleId],
-    queryFn: () => api().get(`/ops/v1/cycles/${selectedCycleId}/rounds`),
+    queryFn: () => api.get(`/ops/v1/cycles/${selectedCycleId}/rounds`),
     enabled: !!session?.accessToken && !!selectedCycleId,
   });
 
   interface EmailRecipients { sender_email: string | null; cc: string[] }
   const { data: emailRecipients } = useQuery<EmailRecipients>({
     queryKey: ["email-recipients", selectedCycleId],
-    queryFn: () => api().get(`/ops/v1/cycles/${selectedCycleId}/email-recipients`),
-    enabled: !!session?.accessToken && !!selectedCycleId && (canManage || session?.role === "director"),
+    queryFn: () => api.get(`/ops/v1/cycles/${selectedCycleId}/email-recipients`),
+    enabled: !!session?.accessToken && !!selectedCycleId && canManage,
   });
 
   // No auto-select: the user picks a cycle first. The choice lives in ?cycle=
@@ -187,7 +187,7 @@ export default function RecruitmentPage() {
 
   const createCycle = useMutation({
     meta: { successMessage: "Cycle created", inlineError: true },
-    mutationFn: () => api().post<ApplicationCycle>("/ops/v1/cycles", {
+    mutationFn: () => api.post<ApplicationCycle>("/ops/v1/cycles", {
       name: newCycleForm.name,
       sheet_url: newCycleForm.sheet_url || null,
     }),
@@ -200,7 +200,7 @@ export default function RecruitmentPage() {
   });
 
   const saveSheetUrl = useMutation({
-    mutationFn: () => api().patch<ApplicationCycle>(`/ops/v1/cycles/${selectedCycleId}`, {
+    mutationFn: () => api.patch<ApplicationCycle>(`/ops/v1/cycles/${selectedCycleId}`, {
       sheet_url: sheetUrl || null,
     }),
     onSuccess: () => {
@@ -245,12 +245,12 @@ export default function RecruitmentPage() {
   const toggleActive = useMutation({
     meta: { successMessage: "Cycle updated" },
     mutationFn: (cycle: ApplicationCycle) =>
-      api().patch<ApplicationCycle>(`/ops/v1/cycles/${cycle.id}`, { is_active: !cycle.is_active }),
+      api.patch<ApplicationCycle>(`/ops/v1/cycles/${cycle.id}`, { is_active: !cycle.is_active }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["app-cycles"] }),
   });
 
   const importMutation = useMutation({
-    mutationFn: () => api().post<{ imported: number; updated: number; skipped: number; missing_cols: string[]; headshots_downloaded: number; headshot_errors: string[] }>(
+    mutationFn: () => api.post<{ imported: number; updated: number; skipped: number; missing_cols: string[]; headshots_downloaded: number; headshot_errors: string[] }>(
       `/ops/v1/cycles/${selectedCycleId}/import`, {}
     ),
     onSuccess: (data) => {
@@ -271,7 +271,7 @@ export default function RecruitmentPage() {
   const saveColMap = useMutation({
     meta: { successMessage: "Column mapping saved" },
     mutationFn: (mapping: Record<string, string>) =>
-      api().patch<ApplicationCycle>(`/ops/v1/cycles/${selectedCycleId}`, { column_mapping: mapping }),
+      api.patch<ApplicationCycle>(`/ops/v1/cycles/${selectedCycleId}`, { column_mapping: mapping }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["app-cycles"] }); setColMapOpen(false); },
   });
 
@@ -345,7 +345,7 @@ export default function RecruitmentPage() {
   }
 
   const bulkAdvance = useMutation({
-    mutationFn: () => api().post<{ advanced: number; email_sent: boolean; error: string | null }>(
+    mutationFn: () => api.post<{ advanced: number; email_sent: boolean; error: string | null }>(
       `/ops/v1/cycles/${selectedCycleId}/bulk-advance`,
       {
         candidate_ids: Array.from(selectedIds),
@@ -369,7 +369,7 @@ export default function RecruitmentPage() {
   });
 
   const bulkReject = useMutation({
-    mutationFn: () => api().post<{ rejected: number; email_sent: boolean; error: string | null }>(
+    mutationFn: () => api.post<{ rejected: number; email_sent: boolean; error: string | null }>(
       `/ops/v1/cycles/${selectedCycleId}/bulk-reject`,
       { candidate_ids: Array.from(selectedIds), subject: rejectSubject, email_body: textToHtml(rejectBody) }
     ),
@@ -388,7 +388,7 @@ export default function RecruitmentPage() {
   });
 
   const purgeHeadshots = useMutation({
-    mutationFn: () => api().delete<{ deleted: number }>(`/ops/v1/cycles/${selectedCycleId}/headshots`),
+    mutationFn: () => api.delete<{ deleted: number }>(`/ops/v1/cycles/${selectedCycleId}/headshots`),
     onSuccess: (data) => { qc.invalidateQueries({ queryKey: ["candidates", selectedCycleId] }); setDeleteHsOpen(false); alert(`Deleted ${data.deleted} headshot(s) from storage.`); },
     onError: (err: Error) => { alert(`Failed: ${err.message}`); },
   });
@@ -396,7 +396,7 @@ export default function RecruitmentPage() {
   const createRound = useMutation({
     meta: { successMessage: "Round created" },
     mutationFn: (form: typeof newRoundForm) =>
-      api().post<InterviewRound>(`/ops/v1/cycles/${selectedCycleId}/rounds`, {
+      api.post<InterviewRound>(`/ops/v1/cycles/${selectedCycleId}/rounds`, {
         ...form,
         round_number: Number(form.round_number),
         categories: [],
@@ -410,14 +410,14 @@ export default function RecruitmentPage() {
 
   async function saveRoundUrl(roundId: string) {
     const url = roundUrls[roundId] ?? "";
-    await api().patch(`/ops/v1/rounds/${roundId}`, { score_sheet_url: url || null });
+    await api.patch(`/ops/v1/rounds/${roundId}`, { score_sheet_url: url || null });
     qc.invalidateQueries({ queryKey: ["rounds", selectedCycleId] });
   }
 
   async function importRoundScores(roundId: string) {
     setRoundStatus(s => ({ ...s, [roundId]: { status: "syncing", msg: null } }));
     try {
-      const data = await api().post<{ imported: number; updated: number; skipped: number; missing_candidates: string[]; missing_members: string[] }>(
+      const data = await api.post<{ imported: number; updated: number; skipped: number; missing_candidates: string[]; missing_members: string[] }>(
         `/ops/v1/rounds/${roundId}/import-scores`, {}
       );
       const parts: string[] = [];
@@ -603,7 +603,7 @@ export default function RecruitmentPage() {
 
 
           {/* Interview rounds */}
-          {(session?.role === "director" || session?.role === "eboard") && (
+          {canManage && (
             <div className="rounded-xl border bg-card shadow-surface p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
@@ -737,7 +737,7 @@ export default function RecruitmentPage() {
                   {selectedCycle.is_active ? "Close cycle" : "Mark active"}
                 </Button>
               )}
-              {(session?.role === "director" || session?.role === "eboard") && (
+              {canManage && (
                 <Button
                   size="sm"
                   variant="outline"

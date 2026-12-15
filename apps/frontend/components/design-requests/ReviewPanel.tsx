@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAppSession } from "@/hooks/session-context";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Check, X, ExternalLink, RotateCw } from "lucide-react";
@@ -19,7 +19,7 @@ const CI_LABEL: Record<string, string> = {
 export function ReviewPanel({ request }: { request: DesignRequest }) {
   const session = useAppSession();
   const qc = useQueryClient();
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
   const [note, setNote] = useState("");
   const [showRevise, setShowRevise] = useState(false);
   const [revisionNote, setRevisionNote] = useState("");
@@ -31,7 +31,7 @@ export function ReviewPanel({ request }: { request: DesignRequest }) {
   const review = useMutation({
     meta: { successMessage: "Review saved" },
     mutationFn: (status: "approved" | "rejected") =>
-      api().patch(`/ops/v1/design-requests/${request.id}/review`, {
+      api.patch(`/ops/v1/design-requests/${request.id}/review`, {
         status,
         reviewer_note: note || null,
       }),
@@ -40,26 +40,26 @@ export function ReviewPanel({ request }: { request: DesignRequest }) {
 
   const retryDispatch = useMutation({
     meta: { successMessage: "Agent restarted" },
-    mutationFn: () => api().post(`/ops/v1/design-requests/${request.id}/retry-dispatch`, {}),
+    mutationFn: () => api.post(`/ops/v1/design-requests/${request.id}/retry-dispatch`, {}),
     onSuccess: invalidate,
   });
 
   const confirm = useMutation({
     meta: { successMessage: "Merged" },
-    mutationFn: () => api().post(`/ops/v1/design-requests/${request.id}/confirm`, {}),
+    mutationFn: () => api.post(`/ops/v1/design-requests/${request.id}/confirm`, {}),
     onSuccess: invalidate,
   });
 
   const discard = useMutation({
     meta: { successMessage: "Request discarded" },
-    mutationFn: () => api().post(`/ops/v1/design-requests/${request.id}/discard`, {}),
+    mutationFn: () => api.post(`/ops/v1/design-requests/${request.id}/discard`, {}),
     onSuccess: invalidate,
   });
 
   const revise = useMutation({
     meta: { successMessage: "Sent to the agent" },
     mutationFn: () =>
-      api().post(`/ops/v1/design-requests/${request.id}/revise`, {
+      api.post(`/ops/v1/design-requests/${request.id}/revise`, {
         revision_note: revisionNote,
       }),
     onSuccess: () => {
@@ -72,7 +72,7 @@ export function ReviewPanel({ request }: { request: DesignRequest }) {
   const isPollable = request.status === "pr_open" || request.status === "merge_failed";
   const { data: check } = useQuery<DesignRequestStatusCheck>({
     queryKey: ["design-requests", request.id, "status"],
-    queryFn: () => api().get(`/ops/v1/design-requests/${request.id}/status`),
+    queryFn: () => api.get(`/ops/v1/design-requests/${request.id}/status`),
     enabled: !!session?.accessToken && isPollable,
     refetchInterval: isPollable ? 5000 : false,
   });

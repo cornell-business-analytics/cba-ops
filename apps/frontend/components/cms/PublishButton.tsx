@@ -1,11 +1,10 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useAppSession } from "@/hooks/session-context";
 import { CheckCircle, Clock, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 
 const STATUS_CONFIG = {
   draft:     { label: "Draft",     icon: FileText,   variant: "outline"  as const, next: "review"    },
@@ -19,15 +18,14 @@ interface Props {
 }
 
 export function PublishButton({ slug, status }: Props) {
-  const session = useAppSession();
   const qc = useQueryClient();
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
 
   const config = STATUS_CONFIG[status as keyof typeof STATUS_CONFIG];
 
   const publish = useMutation({
     meta: { successMessage: "Published to the website" },
-    mutationFn: () => api().post(`/ops/v1/pages/${slug}/publish`, {}),
+    mutationFn: () => api.post(`/ops/v1/pages/${slug}/publish`, {}),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["page", slug] });
       qc.invalidateQueries({ queryKey: ["pages"] });
@@ -36,7 +34,7 @@ export function PublishButton({ slug, status }: Props) {
 
   const setReview = useMutation({
     meta: { successMessage: "Sent for review" },
-    mutationFn: () => api().patch(`/ops/v1/pages/${slug}`, { status: "review" }),
+    mutationFn: () => api.patch(`/ops/v1/pages/${slug}`, { status: "review" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["page", slug] }),
   });
 

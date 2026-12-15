@@ -7,7 +7,6 @@ import { MailPlus, Plus, Trash2 } from "lucide-react";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -23,7 +22,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { createApi, ApiError } from "@/lib/api";
+import { ApiError } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import type { AllowedEmail, User, UserRole } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -46,7 +46,7 @@ export default function AccessPage() {
     redirect("/dashboard");
   }
 
-  const api = createApi(session?.accessToken);
+  const api = useApi();
 
   const { data: allowedEmails = [], isLoading: loadingEmails } = useQuery<AllowedEmail[]>({
     queryKey: ["allowed-emails"],

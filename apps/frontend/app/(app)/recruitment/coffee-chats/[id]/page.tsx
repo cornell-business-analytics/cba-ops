@@ -12,11 +12,12 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import type { MembershipDetail } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { ClearPendingChats } from "@/components/recruitment/ClearPendingChats";
 import { Page } from "@/components/layout/Page";
+import { hasRole } from "@/lib/roles";
 
 interface ColMap {
   name_col: string;
@@ -147,9 +148,9 @@ export default function CycleDetailPage() {
   const session = useAppSession();
   const router = useRouter();
   const qc = useQueryClient();
-  const api = createApi(session?.accessToken);
+  const api = useApi();
 
-  const canManageRecruitment = session?.role === "recruitment" || session?.role === "eboard" || session?.role === "director";
+  const canManageRecruitment = hasRole(session?.role, "director");
 
   const [activeTab, setActiveTab] = useState<"applicants" | "participants" | "evaluations">("applicants");
   const [applicantSearch, setApplicantSearch] = useState("");

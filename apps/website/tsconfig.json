@@ -11,7 +11,8 @@
         "./*"
       ]
     },
-    "allowJs": true
+    "allowJs": true,
+    "noUnusedLocals": true
   },
   "include": [
     "next-env.d.ts",

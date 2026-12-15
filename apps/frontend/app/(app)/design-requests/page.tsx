@@ -3,17 +3,17 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAppSession } from "@/hooks/session-context";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import { RequestForm } from "@/components/design-requests/RequestForm";
 import { StatusBadge } from "@/components/design-requests/StatusBadge";
 import { ReviewPanel } from "@/components/design-requests/ReviewPanel";
-import { redirect } from "next/navigation";
 import { Sparkles, Trash2 } from "lucide-react";
 import type { DesignRequest } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Page } from "@/components/layout/Page";
+import { hasRole } from "@/lib/roles";
 
 const TERMINAL_STATUSES = new Set(["merged", "rejected", "discarded"]);
 const DELETABLE_STATUSES = new Set(["merged", "rejected", "discarded", "agent_failed", "dispatch_failed"]);
@@ -24,13 +24,12 @@ function formatDate(iso: string | null) {
 }
 
 function DeleteButton({ requestId }: { requestId: string }) {
-  const session = useAppSession();
   const qc = useQueryClient();
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
 
   const del = useMutation({
     meta: { successMessage: "Request deleted" },
-    mutationFn: () => api().delete(`/ops/v1/design-requests/${requestId}`),
+    mutationFn: () => api.delete(`/ops/v1/design-requests/${requestId}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["design-requests"] }),
   });
 
@@ -48,15 +47,14 @@ function DeleteButton({ requestId }: { requestId: string }) {
 
 export default function DesignRequestsPage() {
   const session = useAppSession();
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
   const [hideCompleted, setHideCompleted] = useState(false);
 
-  const isDirectorOrAbove =
-    session?.role === "director" || session?.role === "recruitment" || session?.role === "eboard";
+  const isDirectorOrAbove = hasRole(session?.role, "director");
 
   const { data: requests = [], isLoading } = useQuery<DesignRequest[]>({
     queryKey: ["design-requests"],
-    queryFn: () => api().get("/ops/v1/design-requests"),
+    queryFn: () => api.get("/ops/v1/design-requests"),
     enabled: !!session?.accessToken,
     refetchInterval: (query) => {
       const data = query.state.data;

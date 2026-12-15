@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import type { Event, RecruitmentStep } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Page } from "@/components/layout/Page";
@@ -161,17 +161,15 @@ function EventGroup({
 export default function EventsPage() {
   const session = useAppSession();
   const qc = useQueryClient();
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Event | null>(null);
-  const { register, handleSubmit, setValue, watch, reset } = useForm<EventForm>();
-
-  const titleValue = watch("title", "");
+  const { register, handleSubmit, setValue, reset } = useForm<EventForm>();
 
   const { data: events = [], isLoading } = useQuery<Event[]>({
     queryKey: ["events"],
-    queryFn: () => api().get("/ops/v1/events"),
+    queryFn: () => api.get("/ops/v1/events"),
     enabled: !!session?.accessToken,
   });
 
@@ -185,8 +183,8 @@ export default function EventsPage() {
         unpublish_at: data.unpublish_at ? toUtc(data.unpublish_at) : null,
       };
       return editing
-        ? api().patch(`/ops/v1/events/${editing.id}`, payload)
-        : api().post("/ops/v1/events", payload);
+        ? api.patch(`/ops/v1/events/${editing.id}`, payload)
+        : api.post("/ops/v1/events", payload);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["events"] });
@@ -198,7 +196,7 @@ export default function EventsPage() {
 
   const remove = useMutation({
     meta: { successMessage: "Event deleted" },
-    mutationFn: (id: string) => api().delete(`/ops/v1/events/${id}`),
+    mutationFn: (id: string) => api.delete(`/ops/v1/events/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["events"] }),
   });
 
@@ -229,7 +227,7 @@ export default function EventsPage() {
   // Recruitment settings
   const { data: steps = [] } = useQuery<RecruitmentStep[]>({
     queryKey: ["recruitment-steps"],
-    queryFn: () => api().get("/ops/v1/settings/recruitment-steps"),
+    queryFn: () => api.get("/ops/v1/settings/recruitment-steps"),
     enabled: !!session?.accessToken,
   });
 
@@ -239,13 +237,13 @@ export default function EventsPage() {
 
   const saveSteps = useMutation({
     meta: { successMessage: "Steps saved" },
-    mutationFn: (data: StepsForm) => api().put("/ops/v1/settings/recruitment-steps", data.steps),
+    mutationFn: (data: StepsForm) => api.put("/ops/v1/settings/recruitment-steps", data.steps),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["recruitment-steps"] }),
   });
 
   const { data: noEventsData } = useQuery<{ message: string }>({
     queryKey: ["recruitment-no-events-message"],
-    queryFn: () => api().get("/ops/v1/settings/recruitment-no-events-message"),
+    queryFn: () => api.get("/ops/v1/settings/recruitment-no-events-message"),
     enabled: !!session?.accessToken,
   });
   const [noEventsMessage, setNoEventsMessage] = useState("");
@@ -255,7 +253,7 @@ export default function EventsPage() {
 
   const saveMessage = useMutation({
     meta: { successMessage: "Message saved" },
-    mutationFn: () => api().put("/ops/v1/settings/recruitment-no-events-message", { message: noEventsMessage }),
+    mutationFn: () => api.put("/ops/v1/settings/recruitment-no-events-message", { message: noEventsMessage }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["recruitment-no-events-message"] }),
   });
 

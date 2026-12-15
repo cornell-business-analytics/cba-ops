@@ -23,7 +23,7 @@ import { ArrowLeft, GripVertical, Plus, Trash2, ChevronDown, ChevronUp } from "l
 import { Button } from "@/components/ui/button";
 import { BlockForm } from "@/components/cms/BlockForm";
 import { PublishButton } from "@/components/cms/PublishButton";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import type { Page } from "@cba/types";
 import { SkeletonPage } from "@/components/ui/skeleton";
 import { Page as PageShell } from "@/components/layout/Page";
@@ -97,7 +97,7 @@ export default function PageEditorPage() {
   const session = useAppSession();
   const qc = useQueryClient();
   const router = useRouter();
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
 
   const sensors = useSensors(useSensor(PointerSensor));
   const [showBlockPicker, setShowBlockPicker] = useState(false);
@@ -105,7 +105,7 @@ export default function PageEditorPage() {
 
   const { data: page, isLoading } = useQuery<Page>({
     queryKey: ["page", slug],
-    queryFn: () => api().get(`/ops/v1/pages/${slug}`),
+    queryFn: () => api.get(`/ops/v1/pages/${slug}`),
     enabled: !!session?.accessToken,
   });
 
@@ -124,7 +124,7 @@ export default function PageEditorPage() {
 
   const save = useMutation({
     meta: { successMessage: "Page saved" },
-    mutationFn: () => api().patch(`/ops/v1/pages/${slug}`, { blocks }),
+    mutationFn: () => api.patch(`/ops/v1/pages/${slug}`, { blocks }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["page", slug] }); setDirty(false); },
   });
 
