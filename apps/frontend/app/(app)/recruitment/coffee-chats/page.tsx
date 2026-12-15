@@ -81,7 +81,6 @@ export default function CoffeeChatsPage() {
           <h1 className="font-display text-2xl font-semibold tracking-tight flex items-center gap-2">
             <Coffee className="h-5 w-5" /> Coffee Chats
           </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Import applicants, assign pairings, send emails via Gmail.</p>
         </div>
         <Button size="sm" onClick={() => setNewOpen(true)}>
           <Plus className="h-4 w-4 mr-1" /> New Cycle

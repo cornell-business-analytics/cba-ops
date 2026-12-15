@@ -69,10 +69,6 @@ export default function MyCoffeeChatsPage() {
     <Page>
       <div>
         <h1 className="font-display text-2xl font-semibold tracking-tight">My Coffee Chats</h1>
-        <p className="text-sm text-muted-foreground">
-          Applicants you&apos;ve been paired with. After each chat, give a score and a few sentences. Only
-          recruitment leads see what you write.
-        </p>
       </div>
 
       {isLoading ? (

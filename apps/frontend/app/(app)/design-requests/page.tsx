@@ -67,10 +67,7 @@ export default function DesignRequestsPage() {
 
   return (
     <Page width="narrow">
-      <PageHeader
-        title="Design Requests"
-        description="Ask for a change to the public website. Once a director approves it, an agent makes the change and opens a PR."
-      />
+      <PageHeader title="Design Requests" />
 
       <RequestForm />
 

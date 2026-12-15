@@ -47,7 +47,7 @@ export default function AnalyticsPage() {
 
   return (
     <Page width="wide">
-      <PageHeader title="Analytics" description="Who is in CBA right now, and how recruitment is going." />
+      <PageHeader title="Analytics" />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, icon }) => (

@@ -5,10 +5,6 @@ import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
   title: ReactNode;
-  /** One line under the title saying what the page is for. */
-  description?: ReactNode;
-  /** @deprecated use description */
-  subtitle?: ReactNode;
   /** Buttons on the right. */
   actions?: ReactNode;
   /** @deprecated use actions */
@@ -20,8 +16,7 @@ interface PageHeaderProps {
   className?: string;
 }
 
-export function PageHeader({ title, description, subtitle, actions, action, eyebrow, back, className }: PageHeaderProps) {
-  const desc = description ?? subtitle;
+export function PageHeader({ title, actions, action, eyebrow, back, className }: PageHeaderProps) {
   const right = actions ?? action;
   return (
     <header className={cn("space-y-3", className)}>
@@ -40,7 +35,6 @@ export function PageHeader({ title, description, subtitle, actions, action, eyeb
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{eyebrow}</p>
           )}
           <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
-          {desc && <p className="max-w-2xl text-sm text-muted-foreground">{desc}</p>}
         </div>
         {right && <div className="flex shrink-0 flex-wrap items-center gap-2">{right}</div>}
       </div>
