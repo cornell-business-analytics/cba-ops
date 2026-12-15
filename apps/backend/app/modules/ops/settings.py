@@ -1,14 +1,13 @@
-import httpx
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.db.session import get_db
 from app.models.setting import SiteSetting
 from app.models.user import User, UserRole
 from app.modules.ops.deps import get_current_user, require_role
+from app.services.website import revalidate
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -46,14 +45,7 @@ async def update_recruitment_steps(
         row.value = serialized
     await db.commit()
 
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            await client.post(
-                f"{settings.WEBSITE_URL}/api/revalidate",
-                params={"secret": settings.REVALIDATE_SECRET, "tag": "recruitment-steps"},
-            )
-    except httpx.HTTPError:
-        pass
+    await revalidate("recruitment-steps")
 
     return steps
 
@@ -86,13 +78,6 @@ async def update_recruitment_no_events_message(
         row.value = body.message
     await db.commit()
 
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            await client.post(
-                f"{settings.WEBSITE_URL}/api/revalidate",
-                params={"secret": settings.REVALIDATE_SECRET, "tag": "recruitment-no-events-message"},
-            )
-    except httpx.HTTPError:
-        pass
+    await revalidate("recruitment-no-events-message")
 
     return body

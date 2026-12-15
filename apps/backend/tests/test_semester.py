@@ -1,5 +1,5 @@
 """Semesters flip on Dec 20 (to Spring) and Aug 1 (to Fall)."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -7,7 +7,7 @@ from app.core.semester import semester_start
 
 
 def d(y, m, day, h=12):
-    return datetime(y, m, day, h, tzinfo=timezone.utc)
+    return datetime(y, m, day, h, tzinfo=UTC)
 
 
 @pytest.mark.parametrize(

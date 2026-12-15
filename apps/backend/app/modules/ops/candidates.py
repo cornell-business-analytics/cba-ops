@@ -12,12 +12,12 @@ from app.models.candidate import (
     CandidateStatus,
     CoffeeChat,
     InterviewCategory,
+    InterviewRound,
     InterviewScore,
     InterviewSession,
-    InterviewRound,
 )
-from app.models.recruitment import CoffeeChatEvaluation
 from app.models.membership import Membership
+from app.models.recruitment import CoffeeChatEvaluation
 from app.models.user import User, UserRole
 from app.modules.ops.deps import get_current_user, require_role
 from app.schemas.candidate import (
@@ -243,8 +243,8 @@ async def update_coffee_chat(
     if not chat:
         raise HTTPException(status_code=404, detail="Coffee chat not found")
 
-    from app.modules.ops.deps import ROLE_ORDER
     from app.models.user import UserRole
+    from app.modules.ops.deps import ROLE_ORDER
     is_director_plus = ROLE_ORDER[current_user.role] >= ROLE_ORDER[UserRole.director]
     if chat.member_id != current_user.id and not is_director_plus:
         raise HTTPException(status_code=403, detail="Can only update your own coffee chats")

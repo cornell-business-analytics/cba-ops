@@ -1,17 +1,16 @@
 import logging
 import uuid
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.db.session import get_db
 from app.models.org import Event
 from app.models.user import User, UserRole
 from app.modules.ops.deps import get_current_user, require_role
 from app.schemas.event import EventCreate, EventPublic, EventUpdate
+from app.services.website import revalidate
 
 logger = logging.getLogger(__name__)
 
@@ -19,19 +18,7 @@ router = APIRouter(prefix="/events", tags=["events"])
 
 
 async def _revalidate_events() -> None:
-    url = f"{settings.WEBSITE_URL}/api/revalidate"
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.post(
-                url,
-                params={"secret": settings.REVALIDATE_SECRET, "tag": "events"},
-            )
-            if resp.status_code != 200:
-                logger.warning("revalidate failed: %s %s", resp.status_code, resp.text)
-            else:
-                logger.info("revalidated events tag via %s", url)
-    except httpx.HTTPError as e:
-        logger.warning("revalidate request error: %s", e)
+    await revalidate("events")
 
 
 @router.get("", response_model=list[EventPublic])

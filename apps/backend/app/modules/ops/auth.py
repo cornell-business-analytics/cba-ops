@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.middleware import limiter
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -12,7 +13,6 @@ from app.core.security import (
     verify_google_id_token,
     verify_token_hash,
 )
-from app.core.middleware import limiter
 from app.db.session import get_db
 from app.models.user import AllowedEmail, User, UserSession
 from app.schemas.auth import GoogleAuthRequest, LogoutRequest, RefreshRequest, TokenResponse
@@ -30,7 +30,7 @@ async def google_auth(
     try:
         google_payload = await verify_google_id_token(body.id_token)
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e)) from e
 
     google_sub = google_payload["sub"]
     email = google_payload["email"]
@@ -81,7 +81,7 @@ async def refresh(
             raise ValueError("Not a refresh token")
         user_id = uuid.UUID(payload["sub"])
     except Exception:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token") from None
 
     result = await db.execute(
         select(UserSession).where(UserSession.user_id == user_id, UserSession.is_revoked == False)

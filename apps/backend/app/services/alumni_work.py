@@ -1,5 +1,5 @@
 """Keeping track of where alumni work."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.models.alumni import Alumnus, AlumnusJob
 
@@ -9,7 +9,7 @@ def apply_work_change(alum: Alumnus, company: str | None, title: str | None) -> 
     their job history (when there was one). Returns whether anything changed."""
     if (company, title) == (alum.current_company, alum.current_title):
         return False
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if alum.current_company or alum.current_title:
         alum.past_jobs.append(
             AlumnusJob(
@@ -28,7 +28,7 @@ def replace_past_jobs(alum: Alumnus, jobs) -> None:
     """Set their past jobs to this list (most recent first). Entries that were
     already there keep their dates; empty entries are dropped."""
     existing = {(j.company, j.title): j for j in alum.past_jobs}
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     kept: list[AlumnusJob] = []
     for i, job in enumerate(j for j in jobs if j.company or j.title):
         old = existing.pop((job.company, job.title), None)

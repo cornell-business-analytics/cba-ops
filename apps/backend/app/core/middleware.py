@@ -12,6 +12,7 @@ limiter = Limiter(key_func=get_remote_address, storage_uri=settings.REDIS_URL)
 class RequestTimingMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         import time
+
         import structlog
         start = time.perf_counter()
         response = await call_next(request)

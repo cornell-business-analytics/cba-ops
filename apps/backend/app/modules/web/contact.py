@@ -1,7 +1,7 @@
 """Public website contact form: store the message, then email it to the club inbox."""
 import base64
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.message import EmailMessage
 
 import httpx
@@ -84,7 +84,7 @@ async def _email_club_inbox(db: AsyncSession, msg: ContactMessage) -> None:
                 json={"raw": _build_raw_email(msg)},
             )
         if resp.status_code in (200, 201):
-            msg.emailed_at = datetime.now(timezone.utc)
+            msg.emailed_at = datetime.now(UTC)
             msg.email_error = None
         else:
             msg.email_error = f"Gmail send failed: HTTP {resp.status_code} {resp.text[:300]}"

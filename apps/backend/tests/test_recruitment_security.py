@@ -1,7 +1,7 @@
 """Security regressions for recruitment: Gmail OAuth state and candidate access."""
 import base64
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -55,7 +55,7 @@ def test_oauth_state_rejects_expired():
         "sub": "abc",
         "type": "oauth_state",
         "purpose": "gmail_oauth",
-        "exp": datetime.now(timezone.utc) - timedelta(minutes=1),
+        "exp": datetime.now(UTC) - timedelta(minutes=1),
     }
     expired = jwt.encode(payload, settings.JWT_PRIVATE_KEY, algorithm=security.ALGORITHM)
     assert security.verify_oauth_state(expired, "gmail_oauth") is None
