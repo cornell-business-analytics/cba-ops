@@ -5,10 +5,8 @@ import { useAppSession } from "@/hooks/session-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/recruitment/StatusBadge";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import type { CandidateStatus } from "@cba/types";
 import { SkeletonPage } from "@/components/ui/skeleton";
 import { Page } from "@/components/layout/Page";
@@ -38,12 +36,12 @@ export default function CandidatePage() {
   const { id } = useParams<{ id: string }>();
   const session = useAppSession();
   const router = useRouter();
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
   const qc = useQueryClient();
 
   const { data: candidate, isLoading } = useQuery<Candidate>({
     queryKey: ["candidate", id],
-    queryFn: () => api().get(`/ops/v1/candidates/${id}`),
+    queryFn: () => api.get(`/ops/v1/candidates/${id}`),
     enabled: !!session?.accessToken,
     // Opened from a cycle's candidate list: show that row instantly.
     placeholderData: () => {
@@ -75,7 +73,7 @@ export default function CandidatePage() {
 
   const { data: interviewScores = [], isError: scoresError, error: scoresErrorObj } = useQuery<InterviewScoreEnriched[]>({
     queryKey: ["candidate", id, "scores"],
-    queryFn: () => api().get(`/ops/v1/candidates/${id}/scores`),
+    queryFn: () => api.get(`/ops/v1/candidates/${id}/scores`),
     enabled: !!session?.accessToken,
   });
 
@@ -92,7 +90,7 @@ export default function CandidatePage() {
 
   const { data: evaluations = [], isError: evalsError, error: evalsErrorObj } = useQuery<CoffeeChatEvaluation[]>({
     queryKey: ["candidate", id, "evaluations"],
-    queryFn: () => api().get(`/ops/v1/candidates/${id}/coffee-chat-evaluations`),
+    queryFn: () => api.get(`/ops/v1/candidates/${id}/coffee-chat-evaluations`),
     enabled: !!session?.accessToken,
   });
 

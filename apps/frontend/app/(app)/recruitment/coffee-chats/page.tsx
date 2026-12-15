@@ -10,9 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Page } from "@/components/layout/Page";
+import { hasRole } from "@/lib/roles";
 
 interface Cycle {
   id: string;
@@ -33,7 +34,7 @@ export default function CoffeeChatsPage() {
   const session = useAppSession();
   const router = useRouter();
   const qc = useQueryClient();
-  const api = createApi(session?.accessToken);
+  const api = useApi();
 
   const [newOpen, setNewOpen] = useState(false);
   const [form, setForm] = useState({ name: "", sheet_id: "", sender_title: "Director of Recruitment" });
@@ -50,7 +51,7 @@ export default function CoffeeChatsPage() {
     enabled: !!session?.accessToken,
   });
 
-  const canConnectGmail = session?.role === "recruitment" || session?.role === "eboard" || session?.role === "director";
+  const canConnectGmail = hasRole(session?.role, "director");
 
   const { data: authUrlData } = useQuery<{ url: string }>({
     queryKey: ["gmail-auth-url"],

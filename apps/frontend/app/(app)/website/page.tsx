@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import { PageHeader } from "@/components/layout/PageHeader";
 import type { Page } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
@@ -29,19 +29,19 @@ const STATUS_VARIANT: Record<string, "outline" | "warning" | "success"> = {
 export default function WebsitePage() {
   const session = useAppSession();
   const qc = useQueryClient();
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
   const [open, setOpen] = useState(false);
   const { register, handleSubmit, reset } = useForm<NewPageForm>();
 
   const { data: pages = [], isLoading } = useQuery<Page[]>({
     queryKey: ["pages"],
-    queryFn: () => api().get("/ops/v1/pages"),
+    queryFn: () => api.get("/ops/v1/pages"),
     enabled: !!session?.accessToken,
   });
 
   const create = useMutation({
     meta: { successMessage: "Page created" },
-    mutationFn: (data: NewPageForm) => api().post("/ops/v1/pages", { ...data, blocks: [] }),
+    mutationFn: (data: NewPageForm) => api.post("/ops/v1/pages", { ...data, blocks: [] }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["pages"] }); setOpen(false); reset(); },
   });
 

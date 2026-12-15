@@ -8,10 +8,11 @@ import Link from "next/link";
 import { Check, X, Clock, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import type { ProfileEditRequest, MembershipDetail } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Page } from "@/components/layout/Page";
+import { hasRole } from "@/lib/roles";
 
 const FIELD_LABELS: Record<string, string> = {
   bio: "Bio",
@@ -32,26 +33,23 @@ function formatDate(iso: string | null) {
 
 export default function EditRequestsPage() {
   const session = useAppSession();
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
   const qc = useQueryClient();
 
   const [filter, setFilter] = useState<"pending" | "all">("pending");
   const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
 
-  const isDirectorOrAbove =
-    session?.role === "director" ||
-    session?.role === "recruitment" ||
-    session?.role === "eboard";
+  const isDirectorOrAbove = hasRole(session?.role, "director");
 
   const { data: requests = [], isLoading } = useQuery<ProfileEditRequest[]>({
     queryKey: ["edit-requests", filter],
-    queryFn: () => api().get(`/ops/v1/edit-requests?pending_only=${filter === "pending"}`),
+    queryFn: () => api.get(`/ops/v1/edit-requests?pending_only=${filter === "pending"}`),
     enabled: !!session?.accessToken && isDirectorOrAbove,
   });
 
   const { data: members = [] } = useQuery<MembershipDetail[]>({
     queryKey: ["members"],
-    queryFn: () => api().get("/ops/v1/members"),
+    queryFn: () => api.get("/ops/v1/members"),
     enabled: !!session?.accessToken,
   });
 
@@ -59,7 +57,7 @@ export default function EditRequestsPage() {
 
   const review = useMutation({
     mutationFn: ({ reqId, status, note }: { reqId: string; status: string; note?: string }) =>
-      api().patch(`/ops/v1/edit-requests/${reqId}/review`, {
+      api.patch(`/ops/v1/edit-requests/${reqId}/review`, {
         status,
         reviewer_note: note ?? null,
       }),

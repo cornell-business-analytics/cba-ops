@@ -17,11 +17,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import type { MembershipDetail, ProfileEditRequest } from "@cba/types";
 import { SkeletonPage } from "@/components/ui/skeleton";
 import { Page } from "@/components/layout/Page";
+import { hasRole } from "@/lib/roles";
 
 type ProfileFields = {
   name: string;
@@ -49,7 +50,6 @@ const EDIT_FIELDS: { key: keyof ProfileFields; label: string; multiline?: boolea
   { key: "interests", label: "Interests", multiline: true },
 ];
 
-const ROLE_ORDER: Record<string, number> = { member: 0, pm: 1, director: 2, eboard: 3 };
 
 function getCroppedBlob(imageSrc: string, pixelCrop: Area): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -110,17 +110,16 @@ export default function MemberProfilePage() {
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
 
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
 
-  const isDirectorOrAbove =
-    currentUser ? (ROLE_ORDER[currentUser.role] ?? 0) >= ROLE_ORDER["director"] : false;
+  const isDirectorOrAbove = hasRole(currentUser?.role, "director");
   const isEboard = currentUser?.role === "eboard";
   const isSocialDirector =
     currentUser?.role_title?.toLowerCase().includes("social director") ?? false;
 
   const { data: membership, isLoading } = useQuery<MembershipDetail>({
     queryKey: ["members", id],
-    queryFn: () => api().get(`/ops/v1/members/${id}`),
+    queryFn: () => api.get(`/ops/v1/members/${id}`),
     enabled: !!session?.accessToken,
     // Opening a profile from the directory: show the row we already have
     // instantly, then refresh it in the background.
@@ -134,7 +133,7 @@ export default function MemberProfilePage() {
 
   const { data: editRequests = [] } = useQuery<ProfileEditRequest[]>({
     queryKey: ["edit-requests"],
-    queryFn: () => api().get("/ops/v1/edit-requests?pending_only=false"),
+    queryFn: () => api.get("/ops/v1/edit-requests?pending_only=false"),
     enabled: !!session?.accessToken && isDirectorOrAbove,
   });
 
@@ -164,13 +163,13 @@ export default function MemberProfilePage() {
   const directUpdate = useMutation({
     meta: { successMessage: "Changes saved" },
     mutationFn: (data: Partial<ProfileFields> | Record<string, unknown>) =>
-      api().patch(`/ops/v1/members/${id}`, data),
+      api.patch(`/ops/v1/members/${id}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["members", id] }),
   });
 
   const deleteMembership = useMutation({
     mutationFn: () =>
-      api().delete(`/ops/v1/members/${id}`),
+      api.delete(`/ops/v1/members/${id}`),
     onSuccess: () => router.push("/members"),
   });
 
@@ -186,7 +185,7 @@ export default function MemberProfilePage() {
 
   const requestEdit = useMutation({
     mutationFn: (changes: Partial<ProfileFields>) =>
-      api().post<ProfileEditRequest>(`/ops/v1/members/${id}/edit-requests`, { changes }),
+      api.post<ProfileEditRequest>(`/ops/v1/members/${id}/edit-requests`, { changes }),
     onSuccess: (req) => {
       toast.success(
         req.submission_count > 1 ? "Added to your pending request" : "Sent for review",
@@ -198,7 +197,7 @@ export default function MemberProfilePage() {
 
   const reviewRequest = useMutation({
     mutationFn: ({ reqId, status, note }: { reqId: string; status: string; note?: string }) =>
-      api().patch(`/ops/v1/edit-requests/${reqId}/review`, { status, reviewer_note: note }),
+      api.patch(`/ops/v1/edit-requests/${reqId}/review`, { status, reviewer_note: note }),
     onSuccess: (_data, { status }) => {
       toast.success(status === "approved" ? "Changes approved" : "Request rejected");
       qc.invalidateQueries({ queryKey: ["edit-requests"] });
@@ -230,7 +229,7 @@ export default function MemberProfilePage() {
   const setHeadshotUrl = useMutation({
     meta: { successMessage: "Headshot updated" },
     mutationFn: (url: string) =>
-      api().patch(`/ops/v1/members/${id}/headshot`, { headshot_url: url }),
+      api.patch(`/ops/v1/members/${id}/headshot`, { headshot_url: url }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["members", id] });
       setPasteUrl("");
@@ -240,7 +239,7 @@ export default function MemberProfilePage() {
 
   const updateFocalPoint = useMutation({
     mutationFn: ({ x, y }: { x: number; y: number }) =>
-      api().patch(`/ops/v1/members/${id}/headshot`, { headshot_focal_x: x, headshot_focal_y: y }),
+      api.patch(`/ops/v1/members/${id}/headshot`, { headshot_focal_x: x, headshot_focal_y: y }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["members", id] }),
   });
 
@@ -290,7 +289,7 @@ export default function MemberProfilePage() {
         throw new Error(err.detail ?? `Upload failed (${res.status})`);
       }
       const { public_url } = (await res.json()) as { public_url: string };
-      await api().patch(`/ops/v1/members/${id}/headshot`, { headshot_url: public_url });
+      await api.patch(`/ops/v1/members/${id}/headshot`, { headshot_url: public_url });
       qc.invalidateQueries({ queryKey: ["members", id] });
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "Upload failed. Please try again.");

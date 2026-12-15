@@ -25,10 +25,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import type { MembershipDetail, Cohort } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Page } from "@/components/layout/Page";
+import { hasRole } from "@/lib/roles";
 
 interface MemberCreate {
   email: string;
@@ -93,8 +94,8 @@ export default function MembersPage() {
     major: "",
   });
 
-  const api = createApi(session?.accessToken);
-  const canAdd = session?.role === "director" || session?.role === "eboard" || session?.role === "recruitment";
+  const api = useApi();
+  const canAdd = hasRole(session?.role, "director");
 
   const { data: members = [], isLoading } = useQuery<MembershipDetail[]>({
     queryKey: ["members"],

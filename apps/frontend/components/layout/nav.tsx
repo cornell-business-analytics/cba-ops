@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useApi } from "@/hooks/use-api";
 import { useAppSession } from "@/hooks/session-context";
+import { hasRole } from "@/lib/roles";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; badge?: number };
 export type NavSection = { id: string; label: string; items: NavItem[] };
@@ -26,7 +27,7 @@ export function useNavSections(): NavSection[] {
   const session = useAppSession();
   const role = session?.role ?? "member";
   const isEboard = role === "eboard";
-  const isLead = role === "director" || role === "recruitment" || role === "eboard";
+  const isLead = hasRole(role, "director");
 
   // Coffee chats assigned to me that I haven't scored yet.
   const api = useApi();

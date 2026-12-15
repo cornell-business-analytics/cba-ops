@@ -4,7 +4,7 @@ import { useAppSession } from "@/hooks/session-context";
 import { useQuery } from "@tanstack/react-query";
 import { Users, UserSearch, Coffee, Users2 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
@@ -14,18 +14,18 @@ import { Page } from "@/components/layout/Page";
 
 export default function AnalyticsPage() {
   const session = useAppSession();
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
 
   const { data: overview } = useQuery<AnalyticsOverview>({
     queryKey: ["analytics", "overview"],
-    queryFn: () => api().get("/ops/v1/analytics/overview"),
+    queryFn: () => api.get("/ops/v1/analytics/overview"),
     enabled: !!session?.accessToken,
     staleTime: 2 * 60 * 1000,
   });
 
   const { data: members } = useQuery<MembersAnalytics>({
     queryKey: ["analytics", "members"],
-    queryFn: () => api().get("/ops/v1/analytics/members"),
+    queryFn: () => api.get("/ops/v1/analytics/members"),
     enabled: !!session?.accessToken,
     staleTime: 5 * 60 * 1000,
   });

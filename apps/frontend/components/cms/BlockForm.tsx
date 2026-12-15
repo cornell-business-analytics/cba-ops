@@ -1,11 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useAppSession } from "@/hooks/session-context";
+import { toast } from "sonner";
 import { ChevronDown, ChevronUp, Loader2, Plus, Trash2, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 
 type Block = { type: string; id: string; [key: string]: unknown };
 
@@ -51,27 +51,21 @@ function ImageUploadField({
   value: string;
   onChange: (v: string) => void;
 }) {
-  const session = useAppSession();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
     try {
-      const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8000";
       const formData = new FormData();
       formData.append("file", file);
-      const res = await fetch(`${BACKEND}/ops/v1/assets/upload`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${session?.accessToken}` },
-        body: formData,
-      });
-      if (!res.ok) throw new Error(`Upload failed (${res.status})`);
-      const { public_url } = await res.json() as { public_url: string };
+      const { public_url } = await api.postForm<{ public_url: string }>("/ops/v1/assets/upload", formData);
       onChange(public_url);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";

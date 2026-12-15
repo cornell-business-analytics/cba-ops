@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import type { RecruitmentStep } from "@cba/types";
 import { Page } from "@/components/layout/Page";
 
@@ -18,11 +18,11 @@ type FormValues = { steps: RecruitmentStep[] };
 export default function RecruitmentStepsPage() {
   const session = useAppSession();
   const qc = useQueryClient();
-  const api = () => createApi(session?.accessToken);
+  const api = useApi();
 
   const { data: steps = [] } = useQuery<RecruitmentStep[]>({
     queryKey: ["recruitment-steps"],
-    queryFn: () => api().get("/ops/v1/settings/recruitment-steps"),
+    queryFn: () => api.get("/ops/v1/settings/recruitment-steps"),
     enabled: !!session?.accessToken,
   });
 
@@ -35,13 +35,13 @@ export default function RecruitmentStepsPage() {
   const save = useMutation({
     meta: { successMessage: "Steps saved" },
     mutationFn: (data: FormValues) =>
-      api().put("/ops/v1/settings/recruitment-steps", data.steps),
+      api.put("/ops/v1/settings/recruitment-steps", data.steps),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["recruitment-steps"] }),
   });
 
   const { data: noEventsData } = useQuery<{ message: string }>({
     queryKey: ["recruitment-no-events-message"],
-    queryFn: () => api().get("/ops/v1/settings/recruitment-no-events-message"),
+    queryFn: () => api.get("/ops/v1/settings/recruitment-no-events-message"),
     enabled: !!session?.accessToken,
   });
 
@@ -53,7 +53,7 @@ export default function RecruitmentStepsPage() {
   const saveMessage = useMutation({
     meta: { successMessage: "Message saved" },
     mutationFn: () =>
-      api().put("/ops/v1/settings/recruitment-no-events-message", { message: noEventsMessage }),
+      api.put("/ops/v1/settings/recruitment-no-events-message", { message: noEventsMessage }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["recruitment-no-events-message"] }),
   });
 

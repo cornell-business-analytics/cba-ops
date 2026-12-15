@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { currentSemester } from "@/lib/semester";
+import { hasRole } from "@/lib/roles";
 
 
 type MyChat = { evaluation: unknown; chat_outcome: string | null; cycle_active: boolean };
@@ -21,7 +22,7 @@ export default function DashboardPage() {
   const session = useAppSession();
   const api = useApi();
   const role = session?.role ?? "member";
-  const isLead = role === "director" || role === "recruitment" || role === "eboard";
+  const isLead = hasRole(role, "director");
   const firstName = session?.user?.name?.split(" ")[0];
   const ready = !!session?.accessToken;
 

@@ -5,13 +5,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plane } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useAppSession } from "@/hooks/session-context";
-import { createApi } from "@/lib/api";
+import { useApi } from "@/hooks/use-api";
 import type { MembershipDetail } from "@cba/types";
 
 /** Eboard-only control to mark a member as studying abroad. */
 export function AbroadCard({ membership }: { membership: MembershipDetail }) {
-  const session = useAppSession();
+  const api = useApi();
   const qc = useQueryClient();
   const [location, setLocation] = useState(membership.abroad_location ?? "");
 
@@ -20,7 +19,7 @@ export function AbroadCard({ membership }: { membership: MembershipDetail }) {
   const save = useMutation({
     meta: { successMessage: "Abroad status updated" },
     mutationFn: (body: { is_abroad: boolean; abroad_location: string | null }) =>
-      createApi(session?.accessToken).patch<MembershipDetail>(
+      api.patch<MembershipDetail>(
         `/ops/v1/members/${membership.id}/abroad`,
         body,
       ),
