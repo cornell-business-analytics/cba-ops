@@ -18,7 +18,7 @@ interface PageProps {
 /** The frame every ops page sits in: same gutters, same width rules, same entrance. */
 export function Page({ children, width = "default", className }: PageProps) {
   return (
-    <div className={cn("mx-auto w-full animate-page-in space-y-6 px-6 py-7 lg:px-10 lg:py-9", WIDTHS[width], className)}>
+    <div className={cn("mx-auto w-full space-y-6 px-6 py-7 lg:px-10 lg:py-9", WIDTHS[width], className)}>
       {children}
     </div>
   );

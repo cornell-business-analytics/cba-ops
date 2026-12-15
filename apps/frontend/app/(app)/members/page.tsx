@@ -272,10 +272,10 @@ export default function MembersPage() {
           <p className="text-sm text-muted-foreground">
             {members.filter((m) => m.is_active && !m.is_abroad).length} active
             {members.some((m) => m.is_active && m.is_abroad) && (
-              <> · {members.filter((m) => m.is_active && m.is_abroad).length} abroad</>
+              <>, {members.filter((m) => m.is_active && m.is_abroad).length} abroad</>
             )}
             {members.filter((m) => !m.is_active).length > 0 && (
-              <> · {members.filter((m) => !m.is_active).length} inactive</>
+              <>, {members.filter((m) => !m.is_active).length} inactive</>
             )}
           </p>
         </div>
@@ -365,7 +365,7 @@ export default function MembersPage() {
             <h2 className="text-sm font-semibold">Inactive</h2>
             <span className="text-xs text-muted-foreground">{inactive.length}</span>
             <span className="text-xs text-muted-foreground">
-              · Not on the public team page.{" "}
+              Not on the public team page.{" "}
               <Link href="/alumni" className="underline hover:text-foreground">Graduates are in Alumni</Link>.
             </span>
           </div>
@@ -429,7 +429,7 @@ export default function MembersPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Name <span className="text-muted-foreground text-xs">(optional — updated when they log in)</span></Label>
+              <Label>Name <span className="text-muted-foreground text-xs">(optional)</span></Label>
               <Input
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}

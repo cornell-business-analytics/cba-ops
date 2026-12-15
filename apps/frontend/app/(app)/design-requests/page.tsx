@@ -7,7 +7,7 @@ import { useApi } from "@/hooks/use-api";
 import { RequestForm } from "@/components/design-requests/RequestForm";
 import { StatusBadge } from "@/components/design-requests/StatusBadge";
 import { ReviewPanel } from "@/components/design-requests/ReviewPanel";
-import { Sparkles, Trash2 } from "lucide-react";
+import { PenLine, Trash2 } from "lucide-react";
 import type { DesignRequest } from "@cba/types";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -75,7 +75,7 @@ export default function DesignRequestsPage() {
         <SkeletonRows rows={4} className="rounded-xl border bg-card shadow-surface" />
       ) : requests.length === 0 ? (
         <EmptyState
-          icon={Sparkles}
+          icon={PenLine}
           title="No design requests yet"
           description="Describe a change above and it will show up here while it's reviewed and built."
         />

@@ -86,7 +86,7 @@ export default async function RecruitmentPage() {
                       {/* Content */}
                       <div className="pt-1.5 flex-1">
                         {hasNumber && (
-                          <p className="text-xs font-semibold text-cba-green uppercase tracking-widest mb-0.5">
+                          <p className="text-sm font-semibold text-cba-green mb-0.5">
                             Round {step_number}
                           </p>
                         )}

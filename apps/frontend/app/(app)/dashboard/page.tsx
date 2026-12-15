@@ -153,7 +153,7 @@ export default function DashboardPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{event.title}</p>
                     <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                      {d.toLocaleDateString("en-US", { weekday: "short" })} ·{" "}
+                      {d.toLocaleDateString("en-US", { weekday: "short" })},{" "}
                       {d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
                       {event.location && (
                         <>

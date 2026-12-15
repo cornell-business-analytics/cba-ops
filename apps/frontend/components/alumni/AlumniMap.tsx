@@ -110,7 +110,7 @@ export default function AlumniMap({
         >
           <span className="font-semibold tabular-nums">{counts[hover.code] ?? 0}</span>{" "}
           <span className="text-muted-foreground">
-            {(counts[hover.code] ?? 0) === 1 ? "alum" : "alumni"} · {hover.name}
+            {(counts[hover.code] ?? 0) === 1 ? "alum" : "alumni"} in {hover.name}
           </span>
         </div>
       )}

@@ -64,7 +64,7 @@ export function DiversityCard() {
       <div>
         <h2 className="flex items-center gap-1.5 text-sm font-semibold">
           <Lock className="h-3.5 w-3.5" /> Diversity information
-          <span className="font-normal text-muted-foreground">· optional</span>
+          <span className="font-normal text-muted-foreground">(optional)</span>
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
           Only you can see your answers. E-board sees club-wide totals, never who answered what, and

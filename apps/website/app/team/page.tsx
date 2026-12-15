@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const page = await getPage("team");
   return buildMetadata(page, {
     title: "Team",
-    description: "Meet the Cornell Business Analytics team — our executive board and analysts.",
+    description: "Meet the Cornell Business Analytics executive board and analysts.",
   });
 }
 

@@ -108,7 +108,7 @@ export function ReviewPanel({ request }: { request: DesignRequest }) {
   if (request.status === "agent_running") {
     return (
       <div className="flex items-center justify-between px-4 py-3 border-t bg-muted/10">
-        <p className="text-xs text-muted-foreground">Agent is running — check GitHub Actions for progress.</p>
+        <p className="text-xs text-muted-foreground">Agent is running. Check GitHub Actions for progress.</p>
         <Button
           size="sm"
           variant="outline"

@@ -261,9 +261,9 @@ export default function RecruitmentPage() {
       if (data.updated > 0) parts.push(`${data.updated} updated`);
       if (data.skipped > 0) parts.push(`${data.skipped} skipped`);
       setImportMsg(parts.length ? parts.join(", ") : "Up to date");
-      if (data.headshots_downloaded > 0) setImportMsg(m => `${m} · ${data.headshots_downloaded} headshots`);
-      if (data.headshot_errors.length > 0) setImportMsg(m => `${m} · headshot error: ${data.headshot_errors[0]}`);
-      if (data.missing_cols.length > 0) setImportMsg(m => `${m} · missing cols: ${data.missing_cols.join(", ")}`);
+      if (data.headshots_downloaded > 0) setImportMsg(m => `${m}, ${data.headshots_downloaded} headshots`);
+      if (data.headshot_errors.length > 0) setImportMsg(m => `${m}. Headshot error: ${data.headshot_errors[0]}`);
+      if (data.missing_cols.length > 0) setImportMsg(m => `${m}. Missing columns: ${data.missing_cols.join(", ")}`);
     },
     onError: (err: Error) => { setImportStatus("error"); setImportMsg(err.message); },
   });
@@ -360,8 +360,8 @@ export default function RecruitmentPage() {
       setAdvanceStatus("done");
       setAdvanceMsg(
         data.email_sent
-          ? `${data.advanced} advanced · email sent`
-          : `${data.advanced} advanced · email failed: ${data.error}`
+          ? `${data.advanced} advanced, email sent`
+          : `${data.advanced} advanced. Email failed: ${data.error}`
       );
       setAdvanceOpen(false);
     },
@@ -379,8 +379,8 @@ export default function RecruitmentPage() {
       setRejectStatus("done");
       setRejectMsg(
         data.email_sent
-          ? `${data.rejected} rejected · email sent`
-          : `${data.rejected} rejected · email failed: ${data.error}`
+          ? `${data.rejected} rejected, email sent`
+          : `${data.rejected} rejected. Email failed: ${data.error}`
       );
       setRejectOpen(false);
     },
@@ -425,8 +425,8 @@ export default function RecruitmentPage() {
       if (data.updated > 0) parts.push(`${data.updated} updated`);
       if (data.skipped > 0) parts.push(`${data.skipped} skipped`);
       let msg = parts.length ? parts.join(", ") : "Up to date";
-      if (data.missing_candidates.length > 0) msg += ` · unmatched candidates: ${data.missing_candidates.join(", ")}`;
-      if (data.missing_members.length > 0) msg += ` · unmatched members: ${data.missing_members.join(", ")}`;
+      if (data.missing_candidates.length > 0) msg += `. Unmatched candidates: ${data.missing_candidates.join(", ")}`;
+      if (data.missing_members.length > 0) msg += `. Unmatched members: ${data.missing_members.join(", ")}`;
       setRoundStatus(s => ({ ...s, [roundId]: { status: "done", msg } }));
     } catch (err) {
       setRoundStatus(s => ({ ...s, [roundId]: { status: "error", msg: (err as Error).message } }));
@@ -507,7 +507,7 @@ export default function RecruitmentPage() {
                     <p className="font-medium">{c.name}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">
                       {c.is_active ? "Active" : "Inactive"}
-                      {c.sheet_url ? " · Sheet connected" : " · No sheet"}
+                      {c.sheet_url ? ", sheet connected" : ", no sheet"}
                     </p>
                   </div>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
@@ -606,7 +606,7 @@ export default function RecruitmentPage() {
           {canManage && (
             <div className="rounded-xl border bg-card shadow-surface p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                <p className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                   <ClipboardList className="h-3.5 w-3.5" /> Interview Rounds
                 </p>
                 <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setNewRoundOpen(true)}>
@@ -627,7 +627,7 @@ export default function RecruitmentPage() {
                           <div>
                             <p className="text-sm font-medium">{round.name}</p>
                             <p className="text-xs text-muted-foreground">
-                              {round.score_format === "numeric" ? "Numeric (0–5)" : "Y/M/N"} · {round.categories.map(c => c.name).join(", ") || "No categories"}
+                              {round.score_format === "numeric" ? "Numeric (0–5)" : "Y/M/N"}, {round.categories.map(c => c.name).join(", ") || "No categories"}
                             </p>
                           </div>
                           {rs.status !== "idle" && (
@@ -977,7 +977,7 @@ export default function RecruitmentPage() {
               <Check className="h-8 w-8 text-emerald-500 mx-auto" />
               <p className="text-sm font-medium">Sheet URL saved!</p>
               <p className="text-xs text-muted-foreground">
-                Full import — pulling candidates directly from the sheet — is coming soon.
+                Importing candidates straight from the sheet is coming soon.
                 For now you can open the sheet to reference it.
               </p>
             </div>
@@ -1262,7 +1262,7 @@ function NewCycleDialog({
           <div className="space-y-1.5">
             <Label>
               Application sheet URL{" "}
-              <span className="text-xs text-muted-foreground font-normal">(optional — can add later)</span>
+              <span className="text-xs text-muted-foreground font-normal">(optional)</span>
             </Label>
             <Input
               placeholder="https://docs.google.com/spreadsheets/d/…"

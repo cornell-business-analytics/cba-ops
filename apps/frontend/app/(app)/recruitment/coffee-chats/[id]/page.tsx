@@ -253,7 +253,7 @@ export default function CycleDetailPage() {
       if (data.skipped > 0) parts.push(`${data.skipped} skipped`);
       setEvalSyncMsg(parts.length ? parts.join(", ") : "Up to date");
       if (data.missing_cols.length > 0) {
-        setEvalSyncMsg(prev => `${prev} · missing cols: ${data.missing_cols.join(", ")}`);
+        setEvalSyncMsg(prev => `${prev}. Missing columns: ${data.missing_cols.join(", ")}`);
       }
     },
     onError: (err: Error) => {
@@ -316,7 +316,7 @@ export default function CycleDetailPage() {
       if (data.skipped > 0) parts.push(`${data.skipped} skipped`);
       setSyncMsg(parts.length ? parts.join(", ") : "Up to date");
       if (data.missing_cols.length > 0) {
-        setSyncMsg(prev => `${prev} · missing cols: ${data.missing_cols.join(", ")}`);
+        setSyncMsg(prev => `${prev}. Missing columns: ${data.missing_cols.join(", ")}`);
       }
     },
     onError: (err: Error) => {
@@ -503,7 +503,7 @@ export default function CycleDetailPage() {
           <div>
             <h1 className="font-display text-2xl font-semibold tracking-tight">{cycle?.name ?? <span className="skeleton inline-block h-6 w-40 align-middle rounded-md" aria-hidden />}</h1>
             <p className="text-sm text-muted-foreground">
-              {applicants.length} applicants · {sentCount} sent · {unpairedCount} unpaired
+              {applicants.length} applicants, {sentCount} sent, {unpairedCount} unpaired
             </p>
           </div>
         </div>
@@ -659,7 +659,7 @@ export default function CycleDetailPage() {
           <div className="flex items-center gap-3 rounded-lg border border-violet-200 bg-violet-50 px-4 py-3 text-sm">
             <Wand2 className="h-4 w-4 text-violet-600 shrink-0" />
             <span className="text-violet-800 font-medium">
-              {autoPairPreview.length} suggested pair{autoPairPreview.length !== 1 ? "s" : ""} — review below, then apply or discard.
+              {autoPairPreview.length} suggested pair{autoPairPreview.length !== 1 ? "s" : ""}. Review below, then apply or discard.
             </span>
             {autoPairPreview.length < applicants.filter(a => a.pairing_status === "unpaired").length && (
               <span className="text-xs text-amber-700 bg-amber-100 rounded px-1.5 py-0.5">
@@ -1097,7 +1097,7 @@ export default function CycleDetailPage() {
         <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col gap-0 p-0">
           <DialogHeader className="px-5 pt-5 pb-3 border-b">
             <DialogTitle className="text-base">
-              Assign member{pickerApplicant ? ` — ${pickerApplicant.name}` : ""}
+              Assign member{pickerApplicant ? `: ${pickerApplicant.name}` : ""}
             </DialogTitle>
             <div className="relative mt-2">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -1179,7 +1179,7 @@ export default function CycleDetailPage() {
                           </div>
                           {(m.major || m.grad_year) && (
                             <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                              {[m.major, m.grad_year ? `'${m.grad_year.slice(-2)}` : null].filter(Boolean).join(" · ")}
+                              {[m.major, m.grad_year ? `'${m.grad_year.slice(-2)}` : null].filter(Boolean).join(", ")}
                             </p>
                           )}
                           {profText && (
@@ -1421,7 +1421,7 @@ export default function CycleDetailPage() {
               <Input value={settingsForm.pairing_subject ?? ""} onChange={e => setSettingsForm(f => ({ ...f, pairing_subject: e.target.value }))} />
             </div>
             <div className="space-y-1.5">
-              <Label>Pairing email body <span className="text-xs text-muted-foreground">(HTML — use {"{{applicant_first}}"}, {"{{member_first}}"}, {"{{member_last}}"}, {"{{member_year}}"}, {"{{member_major}}"}, {"{{applicant_year}}"}, {"{{applicant_major}}"}, {"{{sender_name}}"}, {"{{sender_title}}"})</span></Label>
+              <Label>Pairing email body <span className="text-xs text-muted-foreground">(HTML. Use {"{{applicant_first}}"}, {"{{member_first}}"}, {"{{member_last}}"}, {"{{member_year}}"}, {"{{member_major}}"}, {"{{applicant_year}}"}, {"{{applicant_major}}"}, {"{{sender_name}}"}, {"{{sender_title}}"})</span></Label>
               <textarea rows={8} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 value={settingsForm.pairing_body ?? ""}
                 onChange={e => setSettingsForm(f => ({ ...f, pairing_body: e.target.value }))} />
@@ -1431,7 +1431,7 @@ export default function CycleDetailPage() {
               <Input value={settingsForm.rejection_subject ?? ""} onChange={e => setSettingsForm(f => ({ ...f, rejection_subject: e.target.value }))} />
             </div>
             <div className="space-y-1.5">
-              <Label>Rejection email body <span className="text-xs text-muted-foreground">(HTML — use {"{{applicant_first}}"}, {"{{sender_name}}"}, {"{{sender_title}}"})</span></Label>
+              <Label>Rejection email body <span className="text-xs text-muted-foreground">(HTML. Use {"{{applicant_first}}"}, {"{{sender_name}}"}, {"{{sender_title}}"})</span></Label>
               <textarea rows={6} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 value={settingsForm.rejection_body ?? ""}
                 onChange={e => setSettingsForm(f => ({ ...f, rejection_body: e.target.value }))} />
