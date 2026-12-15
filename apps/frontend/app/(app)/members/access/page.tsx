@@ -103,7 +103,7 @@ export default function AccessPage() {
 
   return (
     <Page>
-      <PageHeader title="Access" description="Control who can sign in, and what each person can do." />
+      <PageHeader title="Access" />
 
       <Tabs defaultValue="emails">
         <TabsList>

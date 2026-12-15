@@ -203,9 +203,6 @@ export default function AlumniPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Alumni</h1>
-          <p className="text-sm text-muted-foreground">
-            Where CBA alumni are now and how to reach them. Internal only, never on the website.
-          </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={rows.length === 0}>

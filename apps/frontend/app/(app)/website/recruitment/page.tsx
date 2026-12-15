@@ -61,9 +61,6 @@ export default function RecruitmentStepsPage() {
     <Page width="narrow" className="space-y-10">
       <div>
         <h1 className="font-display text-2xl font-semibold tracking-tight">Recruitment Settings</h1>
-        <p className="text-sm text-muted-foreground">
-          Configure the public recruitment page.
-        </p>
       </div>
 
       {/* No-events message */}

@@ -51,7 +51,6 @@ export default function WebsitePage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <PageHeader
           title="Website"
-          description="Pages on the public site that you can edit from here."
           action={
             <DialogTrigger asChild>
               <Button size="sm"><Plus className="h-4 w-4 mr-1" />New page</Button>
