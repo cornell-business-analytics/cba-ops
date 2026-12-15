@@ -82,7 +82,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: apps/backend
-        run: uv sync --extra dev
+        run: uv sync --locked --extra dev  # fails if uv.lock is out of date with pyproject.toml
 
       - name: Lint (ruff)
         working-directory: apps/backend

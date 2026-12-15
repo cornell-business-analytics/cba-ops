@@ -18,7 +18,6 @@ build/
 .pytest_cache/
 htmlcov/
 coverage.xml
-uv.lock
 
 # Node
 node_modules/
