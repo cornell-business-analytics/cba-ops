@@ -37,6 +37,7 @@ async def get_me(
         role=current_user.role,
         is_active=current_user.is_active,
         role_title=membership.role_title if membership else None,
+        membership_id=membership.id if membership else None,
     )
 
 
