@@ -1,15 +1,14 @@
 import uuid as uuid_lib
-from typing import Any
 
-import boto3
-from botocore.config import Config
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.core.middleware import limiter
 from app.models.user import User
 from app.modules.ops.deps import get_current_user
+from app.services import storage
 from app.services.images import DEFAULT_PURPOSE, EXTENSIONS, PURPOSES, normalize_image
 
 router = APIRouter(prefix="/assets", tags=["assets"])
@@ -28,17 +27,6 @@ ALLOWED_CONTENT_TYPES = {
 class UploadResponse(BaseModel):
     public_url: str
     key: str
-
-
-def _get_r2_client() -> Any:
-    return boto3.client(
-        "s3",
-        endpoint_url=f"https://{settings.R2_ACCOUNT_ID}.r2.cloudflarestorage.com",
-        aws_access_key_id=settings.R2_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.R2_SECRET_ACCESS_KEY,
-        config=Config(signature_version="s3v4"),
-        region_name="auto",
-    )
 
 
 @router.post("/upload", response_model=UploadResponse)
@@ -69,9 +57,10 @@ async def upload_asset(
     # the design-agent, so this is the only place we can guarantee they are
     # canonical and web-sized. See app/services/images.py for the full rationale.
     try:
-        content, stored_type = normalize_image(content, file.content_type, purpose)
+        # Pillow work is CPU-bound; keep it off the event loop.
+        content, stored_type = await run_in_threadpool(normalize_image, content, file.content_type, purpose)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     # Derive the extension from what we actually encoded, not from the uploaded
     # filename — some purposes re-encode to a different format, and a key whose
@@ -84,11 +73,6 @@ async def upload_asset(
     if ext:
         key = f"{key}.{ext}"
 
-    _get_r2_client().put_object(
-        Bucket=settings.R2_BUCKET_NAME,
-        Key=key,
-        Body=content,
-        ContentType=stored_type or "application/octet-stream",
-    )
+    await storage.put_object(key, content, stored_type or "application/octet-stream")
 
     return UploadResponse(public_url=f"{settings.R2_PUBLIC_URL}/{key}", key=key)

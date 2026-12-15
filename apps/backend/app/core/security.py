@@ -1,8 +1,7 @@
-from datetime import datetime, timedelta, timezone
-from typing import Any
-
 import hashlib
 import hmac
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import httpx
 import structlog
@@ -17,13 +16,13 @@ GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
 
 
 def create_access_token(subject: str, extra: dict[str, Any] | None = None) -> str:
-    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    expire = datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     payload = {"sub": subject, "exp": expire, "type": "access", **(extra or {})}
     return jwt.encode(payload, settings.JWT_PRIVATE_KEY, algorithm=ALGORITHM)
 
 
 def create_refresh_token(subject: str) -> str:
-    expire = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    expire = datetime.now(UTC) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
     payload = {"sub": subject, "exp": expire, "type": "refresh"}
     return jwt.encode(payload, settings.JWT_PRIVATE_KEY, algorithm=ALGORITHM)
 
@@ -38,7 +37,7 @@ def create_oauth_state(subject: str, purpose: str) -> str:
     callback must only trust a state value this server issued. A bare user id would let
     anyone bind their own Google account's tokens to someone else's user record.
     """
-    expire = datetime.now(timezone.utc) + timedelta(minutes=OAUTH_STATE_TTL_MINUTES)
+    expire = datetime.now(UTC) + timedelta(minutes=OAUTH_STATE_TTL_MINUTES)
     payload = {"sub": subject, "exp": expire, "type": "oauth_state", "purpose": purpose}
     return jwt.encode(payload, settings.JWT_PRIVATE_KEY, algorithm=ALGORITHM)
 

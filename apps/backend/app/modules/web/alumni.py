@@ -1,5 +1,5 @@
 """Public 'stay in touch' form, reached from the link emailed at graduation."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
@@ -28,8 +28,8 @@ async def _by_token(db: AsyncSession, token: str) -> Alumnus:
         raise HTTPException(status_code=404, detail=_EXPIRED)
     expires = alum.invite_expires_at
     if expires is not None and expires.tzinfo is None:  # SQLite (tests) drops the zone
-        expires = expires.replace(tzinfo=timezone.utc)
-    if expires is None or expires < datetime.now(timezone.utc):
+        expires = expires.replace(tzinfo=UTC)
+    if expires is None or expires < datetime.now(UTC):
         raise HTTPException(status_code=404, detail=_EXPIRED)
     return alum
 
@@ -71,6 +71,6 @@ async def submit_stay_in_touch(
     alum.location = body.location
     if body.linkedin_url:
         alum.linkedin_url = body.linkedin_url
-    alum.responded_at = datetime.now(timezone.utc)
+    alum.responded_at = datetime.now(UTC)
     await db.commit()
     return _view(alum)

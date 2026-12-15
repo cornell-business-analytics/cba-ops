@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import case, func, select
@@ -9,10 +9,10 @@ from app.core import cache
 from app.core.semester import semester_start
 from app.db.session import get_db
 from app.models.candidate import ApplicationCycle, Candidate, CandidateStatus
-from app.models.recruitment import CoffeeChatApplicant
-from app.models.membership import Cohort, Membership
+from app.models.membership import Membership
 from app.models.org import Event
 from app.models.page import Page, PageStatus
+from app.models.recruitment import CoffeeChatApplicant
 from app.models.user import User, UserRole
 from app.modules.ops.deps import get_current_user, require_role
 
@@ -75,7 +75,7 @@ async def overview(
         select(func.count(Page.id)).where(Page.status == PageStatus.published)
     )
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     events_this_semester = await db.scalar(
         select(func.count(Event.id)).where(Event.event_date >= semester_start(now))
     )

@@ -5,7 +5,7 @@ import base64
 import difflib
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
@@ -13,7 +13,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
@@ -22,9 +22,15 @@ from app.core.config import settings
 from app.core.security import create_oauth_state, verify_oauth_state
 from app.db.session import get_db, get_write_db
 from app.models.membership import Membership
-from app.models.recruitment import CoffeeChatApplicant, CoffeeChatEvaluation, CycleParticipant, GmailToken, RecruitmentCycle
+from app.models.recruitment import (
+    CoffeeChatApplicant,
+    CoffeeChatEvaluation,
+    CycleParticipant,
+    GmailToken,
+    RecruitmentCycle,
+)
 from app.models.user import User, UserRole
-from app.modules.ops.deps import ROLE_ORDER, get_current_user, require_role
+from app.modules.ops.deps import ROLE_ORDER, require_role
 
 router = APIRouter(prefix="/recruitment", tags=["recruitment"])
 
@@ -40,7 +46,7 @@ GMAIL_SCOPES = "https://mail.google.com/ https://www.googleapis.com/auth/spreads
 
 def _grad_date_to_year(grad_date: str) -> str:
     """Converts a grad date string (e.g. 'Spring 2028') or plain year (e.g. '2026') to a class label."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     # Determine current academic year — fall semester starts Aug 1
     academic_year = now.year if now.month >= 8 else now.year - 1
 
@@ -77,7 +83,7 @@ async def _get_valid_token(db: AsyncSession, user_id: uuid.UUID) -> GmailToken:
         raise HTTPException(status_code=503, detail="Gmail not connected. Connect your Gmail account in Recruitment settings.")
 
     # Refresh if expired
-    if token.token_expiry and datetime.now(timezone.utc) >= token.token_expiry:
+    if token.token_expiry and datetime.now(UTC) >= token.token_expiry:
         async with httpx.AsyncClient() as client:
             resp = await client.post(GOOGLE_TOKEN_URL, data={
                 "client_id": settings.GMAIL_CLIENT_ID,
@@ -91,7 +97,7 @@ async def _get_valid_token(db: AsyncSession, user_id: uuid.UUID) -> GmailToken:
         token.access_token = data["access_token"]
         if "expires_in" in data:
             from datetime import timedelta
-            token.token_expiry = datetime.now(timezone.utc) + timedelta(seconds=data["expires_in"] - 60)
+            token.token_expiry = datetime.now(UTC) + timedelta(seconds=data["expires_in"] - 60)
         await db.commit()
 
     return token
@@ -124,7 +130,7 @@ async def get_shared_gmail_token(db: AsyncSession) -> GmailToken | None:
     if not token:
         return None
 
-    if token.token_expiry and datetime.now(timezone.utc) >= token.token_expiry:
+    if token.token_expiry and datetime.now(UTC) >= token.token_expiry:
         async with httpx.AsyncClient() as client:
             resp = await client.post(GOOGLE_TOKEN_URL, data={
                 "client_id": settings.GMAIL_CLIENT_ID,
@@ -138,7 +144,7 @@ async def get_shared_gmail_token(db: AsyncSession) -> GmailToken | None:
         token.access_token = data["access_token"]
         if "expires_in" in data:
             from datetime import timedelta
-            token.token_expiry = datetime.now(timezone.utc) + timedelta(seconds=data["expires_in"] - 60)
+            token.token_expiry = datetime.now(UTC) + timedelta(seconds=data["expires_in"] - 60)
         await db.commit()
 
     return token
@@ -253,7 +259,7 @@ async def gmail_callback(code: str = Query(...), state: str = Query(default=""),
     try:
         user_id = uuid.UUID(subject)
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid OAuth state.")
+        raise HTTPException(status_code=400, detail="Invalid OAuth state.") from None
     user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
     if user is None or not user.is_active or ROLE_ORDER[user.role] < ROLE_ORDER[UserRole.director]:
         raise HTTPException(status_code=403, detail="Not allowed to connect Gmail.")
@@ -271,7 +277,7 @@ async def gmail_callback(code: str = Query(...), state: str = Query(default=""),
 
     data = resp.json()
     from datetime import timedelta
-    expiry = datetime.now(timezone.utc) + timedelta(seconds=data.get("expires_in", 3600) - 60)
+    expiry = datetime.now(UTC) + timedelta(seconds=data.get("expires_in", 3600) - 60)
 
     account_email = None
     async with httpx.AsyncClient() as client:
@@ -506,7 +512,7 @@ async def import_from_sheet(
                 headers={"Authorization": f"Bearer {token.access_token}"},
             )
     except httpx.TimeoutException:
-        raise HTTPException(status_code=504, detail="Google Sheets request timed out. The sheet may be too large or slow to respond — try again.")
+        raise HTTPException(status_code=504, detail="Google Sheets request timed out. The sheet may be too large or slow to respond — try again.") from None
     if resp.status_code == 401:
         raise HTTPException(status_code=503, detail="Google token rejected. Please reconnect Gmail in Recruitment settings.")
     if resp.status_code == 403:
@@ -810,7 +816,7 @@ async def mark_sent_manually(
     if not applicant:
         raise HTTPException(status_code=404, detail="Applicant not found")
     applicant.pairing_status = "sent"
-    applicant.sent_at = datetime.now(timezone.utc)
+    applicant.sent_at = datetime.now(UTC)
     await db.commit()
     return {"ok": True}
 
@@ -865,7 +871,7 @@ async def send_pairing_email(
 
     applicant.pairing_status = "sent"
     applicant.gmail_message_id = msg_id
-    applicant.sent_at = datetime.now(timezone.utc)
+    applicant.sent_at = datetime.now(UTC)
     await db.commit()
     return {"ok": True, "gmail_message_id": msg_id}
 
@@ -928,7 +934,7 @@ async def send_all_pairing_emails(
             )
             applicant.pairing_status = "sent"
             applicant.gmail_message_id = msg_id
-            applicant.sent_at = datetime.now(timezone.utc)
+            applicant.sent_at = datetime.now(UTC)
             sent += 1
         except HTTPException as exc:
             failed.append({"applicant_name": applicant.name, "error": exc.detail})
@@ -972,7 +978,7 @@ async def send_rejection_email(
 
     applicant.pairing_status = "rejected"
     applicant.gmail_message_id = msg_id
-    applicant.sent_at = datetime.now(timezone.utc)
+    applicant.sent_at = datetime.now(UTC)
     await db.commit()
     return {"ok": True, "gmail_message_id": msg_id}
 
@@ -1226,7 +1232,7 @@ async def exclude_member(
         await db.flush()
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(status_code=409, detail="Member already excluded from this cycle")
+        raise HTTPException(status_code=409, detail="Member already excluded from this cycle") from None
     await db.refresh(participant, ["membership"])
     await db.refresh(participant.membership, ["user"])
     await db.commit()

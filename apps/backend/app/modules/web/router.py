@@ -1,14 +1,11 @@
 import logging
 import uuid
-from datetime import datetime, timezone
-from functools import lru_cache
+from datetime import UTC, datetime
 
-import boto3
-from PIL import UnidentifiedImageError
-from botocore.config import Config
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
+from PIL import UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
@@ -23,6 +20,7 @@ from app.schemas.event import EventPublic
 from app.schemas.member import MemberPublic
 from app.schemas.page import PagePublic
 from app.services.images import THUMB_WIDTHS, make_thumbnail
+from app.services.storage import r2_client
 
 router = APIRouter(tags=["web"])
 logger = logging.getLogger(__name__)
@@ -31,17 +29,7 @@ logger = logging.getLogger(__name__)
 _IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}
 
 
-@lru_cache(maxsize=1)
-def _r2():
-    # One client per process: building a boto3 client costs tens of ms.
-    return boto3.client(
-        "s3",
-        endpoint_url=f"https://{settings.R2_ACCOUNT_ID}.r2.cloudflarestorage.com",
-        aws_access_key_id=settings.R2_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.R2_SECRET_ACCESS_KEY,
-        config=Config(signature_version="s3v4"),
-        region_name="auto",
-    )
+_r2 = r2_client  # sync endpoint below runs in FastAPI's threadpool
 
 
 def _get(key: str):
@@ -69,14 +57,14 @@ def proxy_asset(key: str, w: int | None = Query(default=None)):
             return Response(content=body, media_type="image/webp", headers=_IMMUTABLE)
         except ClientError as e:
             if e.response["Error"]["Code"] not in ("NoSuchKey", "404"):
-                raise HTTPException(status_code=502, detail="Could not fetch asset")
+                raise HTTPException(status_code=502, detail="Could not fetch asset") from e
         # First request for this size: build it from the original and store it.
         try:
             original, content_type = _get(key)
         except ClientError as e:
             if e.response["Error"]["Code"] in ("NoSuchKey", "404"):
-                raise HTTPException(status_code=404, detail="Asset not found")
-            raise HTTPException(status_code=502, detail="Could not fetch asset")
+                raise HTTPException(status_code=404, detail="Asset not found") from e
+            raise HTTPException(status_code=502, detail="Could not fetch asset") from e
         try:
             thumb = make_thumbnail(original, w)
         except (UnidentifiedImageError, OSError):
@@ -95,8 +83,8 @@ def proxy_asset(key: str, w: int | None = Query(default=None)):
         body, content_type = _get(key)
     except ClientError as e:
         if e.response["Error"]["Code"] in ("NoSuchKey", "404"):
-            raise HTTPException(status_code=404, detail="Asset not found")
-        raise HTTPException(status_code=502, detail="Could not fetch asset")
+            raise HTTPException(status_code=404, detail="Asset not found") from e
+        raise HTTPException(status_code=502, detail="Could not fetch asset") from e
     return Response(content=body, media_type=content_type, headers=_IMMUTABLE)
 
 
@@ -195,15 +183,16 @@ async def get_events(
     type: EventType | None = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
-    from sqlalchemy import or_, cast, Date as SADate, func
-    now = datetime.now(timezone.utc)
+    from sqlalchemy import Date as SADate
+    from sqlalchemy import cast, func, or_
+    now = datetime.now(UTC)
     today = cast(func.timezone("America/New_York", now), SADate)
     query = (
         select(Event)
         .where(
             Event.is_published == True,
             or_(Event.is_pinned == True, cast(func.timezone("America/New_York", Event.event_date), SADate) >= today),
-            or_(Event.unpublish_at == None, Event.unpublish_at > now),
+            or_(Event.unpublish_at.is_(None), Event.unpublish_at > now),
         )
         .order_by(Event.event_date)
     )

@@ -84,6 +84,10 @@ jobs:
         working-directory: apps/backend
         run: uv sync --extra dev
 
+      - name: Lint (ruff)
+        working-directory: apps/backend
+        run: uv run ruff check app tests
+
       - name: Run migrations
         working-directory: apps/backend
         env:

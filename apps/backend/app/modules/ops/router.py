@@ -1,6 +1,8 @@
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,18 +17,16 @@ from app.modules.ops.auth import router as auth_router
 from app.modules.ops.candidates import router as candidates_router
 from app.modules.ops.cohorts import router as cohorts_router
 from app.modules.ops.cycles import router as cycles_router
+from app.modules.ops.delib import router as delib_router
+from app.modules.ops.deps import require_role
 from app.modules.ops.design_requests import router as design_requests_router
 from app.modules.ops.events import router as events_router
 from app.modules.ops.members import router as members_router
 from app.modules.ops.my_coffee_chats import router as my_coffee_chats_router
 from app.modules.ops.pages import router as pages_router
-from app.modules.ops.delib import router as delib_router
 from app.modules.ops.recruitment import router as recruitment_router
 from app.modules.ops.settings import router as settings_router
 from app.modules.ops.users import router as users_router
-from app.modules.ops.deps import require_role
-from pydantic import BaseModel
-from datetime import datetime
 
 router = APIRouter(tags=["ops"])
 

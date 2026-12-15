@@ -3,7 +3,7 @@ import base64
 import hashlib
 import html
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 
 import httpx
@@ -26,7 +26,7 @@ def new_invite_link(alum: Alumnus) -> str:
     """Give the alumnus a fresh link token (any older link stops working)."""
     token = secrets.token_urlsafe(32)
     alum.invite_token_hash = hash_token(token)
-    alum.invite_expires_at = datetime.now(timezone.utc) + INVITE_VALID_FOR
+    alum.invite_expires_at = datetime.now(UTC) + INVITE_VALID_FOR
     return f"{settings.PUBLIC_WEBSITE_URL.rstrip('/')}/alumni/stay-in-touch?token={token}"
 
 
@@ -87,7 +87,7 @@ async def send_invite(db: AsyncSession, alum: Alumnus) -> None:
                 json={"raw": build_invite_email(alum, link, SHARED_SENDER)},
             )
         if resp.status_code in (200, 201):
-            alum.invite_sent_at = datetime.now(timezone.utc)
+            alum.invite_sent_at = datetime.now(UTC)
             alum.invite_error = None
         else:
             alum.invite_error = f"Gmail send failed: HTTP {resp.status_code} {resp.text[:300]}"

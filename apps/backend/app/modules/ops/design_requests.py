@@ -18,8 +18,8 @@ from app.schemas.design_request import (
     AgentCallback,
     DesignRequestCreate,
     DesignRequestPublic,
-    DesignRequestRevise,
     DesignRequestReview,
+    DesignRequestRevise,
     DesignRequestStatusCheck,
 )
 from app.services import github
@@ -87,7 +87,7 @@ async def _dispatch(db: AsyncSession, req: DesignRequest, revision_note: str | N
         req.status = DesignRequestStatus.dispatch_failed.value
         req.agent_error = str(exc)
         await db.commit()
-        raise HTTPException(status_code=502, detail=f"Failed to dispatch agent: {exc}")
+        raise HTTPException(status_code=502, detail=f"Failed to dispatch agent: {exc}") from exc
 
     req.status = DesignRequestStatus.agent_running.value
     req.dispatched_at = _now()
@@ -279,7 +279,7 @@ async def confirm_design_request(
         req.agent_error = str(exc)
         await _log(db, current_user.id, "design_request.merge_failed", req.id)
         await db.commit()
-        raise HTTPException(status_code=502, detail=f"Merge failed: {exc}")
+        raise HTTPException(status_code=502, detail=f"Merge failed: {exc}") from exc
 
     req.status = DesignRequestStatus.merged.value
     req.confirmed_by_id = current_user.id

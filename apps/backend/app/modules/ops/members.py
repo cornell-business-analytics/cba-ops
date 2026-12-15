@@ -1,6 +1,5 @@
 import uuid
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -8,7 +7,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.core.config import settings
 from app.db.session import get_db
 from app.models.membership import Membership, ProfileEditRequest
 from app.models.user import AllowedEmail, User, UserRole
@@ -23,6 +21,7 @@ from app.schemas.member import (
     ProfileEditRequestPublic,
     ProfileEditReview,
 )
+from app.services.website import revalidate
 
 router = APIRouter(tags=["members"])
 
@@ -33,18 +32,7 @@ MEMBER_EDITABLE_FIELDS = {
 
 
 async def _revalidate_member(user_id: str) -> None:
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            await client.post(
-                f"{settings.WEBSITE_URL}/api/revalidate",
-                params={"secret": settings.REVALIDATE_SECRET, "tag": "members"},
-            )
-            await client.post(
-                f"{settings.WEBSITE_URL}/api/revalidate",
-                params={"secret": settings.REVALIDATE_SECRET, "tag": f"member-{user_id}"},
-            )
-    except httpx.HTTPError:
-        pass
+    await revalidate("members", f"member-{user_id}")
 
 
 # ---------------------------------------------------------------------------

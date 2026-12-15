@@ -4,19 +4,20 @@ import re
 import uuid
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.mime.text import MIMEText
 from io import BytesIO
 from typing import Any
 
 import httpx
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import and_, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.db.session import get_db
@@ -30,10 +31,10 @@ from app.models.candidate import (
     InterviewSession,
 )
 from app.models.membership import Membership
-from app.models.user import User as UserModel
 from app.models.user import User, UserRole
+from app.models.user import User as UserModel
 from app.modules.ops.deps import get_current_user, require_role
-from app.modules.ops.recruitment import _extract_sheet_id, _get_valid_token, _get_canonical_token
+from app.modules.ops.recruitment import _extract_sheet_id, _get_canonical_token, _get_valid_token
 from app.schemas.cycle import (
     CycleCreate,
     CyclePublic,
@@ -44,6 +45,7 @@ from app.schemas.cycle import (
     InterviewSessionCreate,
     InterviewSessionPublic,
 )
+from app.services import storage
 from app.services.images import normalize_image
 
 router = APIRouter(tags=["cycles"])
@@ -279,7 +281,6 @@ def _parse_scoring_tab(rows: list[list[str]], tab_name: str) -> list[ScoreRecord
     # col indices per scorer: (social_fit_col, cba_interest_col, career_ambitions_col, comments_col)
     scorer_cols: list[tuple[int, int, int, int]] = []
     in_candidates = False
-    name_col: int = 0
 
     GROUP_RE = re.compile(r"GROUP\s*(\d+)", re.IGNORECASE)
     CATEGORY_RE = re.compile(r"social\s*fit", re.IGNORECASE)
@@ -339,10 +340,9 @@ def _parse_scoring_tab(rows: list[list[str]], tab_name: str) -> list[ScoreRecord
         if in_candidates and scorer_cols:
             # Name is in first non-empty column
             candidate_name = ""
-            for i, cell in enumerate(row[:4]):
+            for cell in row[:4]:
                 if cell.strip() and cell.strip().lower() not in SKIP_KEYWORDS:
                     candidate_name = cell.strip()
-                    name_col = i
                     break
 
             if not candidate_name:
@@ -496,7 +496,7 @@ async def import_round_scores(
             session_id = session_cache[session_key]
 
             # Upsert one score row per category
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             score_data = [
                 (cat_names["Social Fit"], rec.social_fit, rec.comments),
                 (cat_names["CBA Interest"], rec.cba_interest, None),
@@ -576,19 +576,6 @@ def _extract_drive_file_id(url: str) -> str | None:
     return None
 
 
-def _get_r2_client() -> Any:
-    import boto3
-    from botocore.config import Config
-    return boto3.client(
-        "s3",
-        endpoint_url=f"https://{settings.R2_ACCOUNT_ID}.r2.cloudflarestorage.com",
-        aws_access_key_id=settings.R2_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.R2_SECRET_ACCESS_KEY,
-        config=Config(signature_version="s3v4"),
-        region_name="auto",
-    )
-
-
 async def _download_and_store_headshot(
     drive_url: str, cycle_id: str, token: str
 ) -> tuple[str | None, str | None]:
@@ -611,17 +598,12 @@ async def _download_and_store_headshot(
         if not content_type.startswith("image/"):
             return None, f"unexpected content-type '{content_type}' for file {file_id}"
         try:
-            normalized, stored_type = normalize_image(r.content, content_type, "headshot")
+            normalized, stored_type = await run_in_threadpool(normalize_image, r.content, content_type, "headshot")
         except ValueError as e:
             return None, f"image normalize failed for {file_id}: {e}"
         ext = "webp" if stored_type == "image/webp" else "jpg"
         key = f"uploads/candidates/{cycle_id}/{uuid.uuid4()}.{ext}"
-        _get_r2_client().put_object(
-            Bucket=settings.R2_BUCKET_NAME,
-            Key=key,
-            Body=normalized,
-            ContentType=stored_type or "image/webp",
-        )
+        await storage.put_object(key, normalized, stored_type or "image/webp")
         return f"{settings.R2_PUBLIC_URL}/{key}", None
     except Exception as e:
         return None, f"exception for {file_id}: {type(e).__name__}: {e}"
@@ -733,7 +715,7 @@ async def import_candidates(
         if c.net_id
     }
 
-    for i, row in enumerate(rows[1:], start=1):
+    for row in rows[1:]:
         netid_raw = val(row, col_indices["netid"]).lower().split("@")[0]
         if not netid_raw:
             skipped += 1
@@ -1007,22 +989,7 @@ async def purge_headshots(
     if not settings.R2_ACCESS_KEY_ID:
         raise HTTPException(status_code=503, detail="Asset storage not configured")
 
-    prefix = f"uploads/candidates/{cycle_id}/"
-    r2 = _get_r2_client()
-
-    # List all objects under the cycle's prefix
-    keys_to_delete: list[dict] = []
-    paginator = r2.get_paginator("list_objects_v2")
-    for page in paginator.paginate(Bucket=settings.R2_BUCKET_NAME, Prefix=prefix):
-        for obj in page.get("Contents", []):
-            keys_to_delete.append({"Key": obj["Key"]})
-
-    deleted = len(keys_to_delete)
-
-    # Batch delete (R2 supports up to 1000 per call)
-    for i in range(0, len(keys_to_delete), 1000):
-        batch = keys_to_delete[i:i + 1000]
-        r2.delete_objects(Bucket=settings.R2_BUCKET_NAME, Delete={"Objects": batch})
+    deleted = await storage.delete_prefix(f"uploads/candidates/{cycle_id}/")
 
     # Clear headshot_url on all candidates in this cycle
     cands_result = await db.execute(
@@ -1045,11 +1012,11 @@ async def generate_delib_deck(
     _: User = Depends(require_role(UserRole.director)),
     db: AsyncSession = Depends(get_db),
 ):
+    from PIL import Image as PILImage
     from pptx import Presentation
-    from pptx.util import Inches, Pt
     from pptx.dml.color import RGBColor
     from pptx.enum.text import PP_ALIGN
-    from PIL import Image as PILImage
+    from pptx.util import Inches, Pt
 
     # --- Data loading ---
     cycle_result = await db.execute(select(ApplicationCycle).where(ApplicationCycle.id == cycle_id))

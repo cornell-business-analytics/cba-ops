@@ -1,7 +1,7 @@
 """Alumni database: graduate members out of the club and keep a way to reach them."""
 import asyncio
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -82,7 +82,7 @@ async def graduate_members(
         await db.execute(select(Membership).where(Membership.user_id.in_(user_ids), Membership.is_active))
     ).scalars().all()
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     created: list[Alumnus] = []
     for mid in ids:
         m, u = found[mid]
@@ -161,7 +161,7 @@ async def mark_many_linkedin_checked(
     db: AsyncSession = Depends(get_db),
 ):
     """Mark several alumni's LinkedIn as checked at once."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     alumni = (await db.execute(select(Alumnus).where(Alumnus.id.in_(body.ids)))).scalars().all()
     for alum in alumni:
         alum.linkedin_checked_at = now
@@ -177,7 +177,7 @@ async def mark_linkedin_checked(
 ):
     """Someone looked at their LinkedIn and their info is up to date."""
     alum = await _get_alum(db, alumnus_id)
-    alum.linkedin_checked_at = datetime.now(timezone.utc)
+    alum.linkedin_checked_at = datetime.now(UTC)
     await db.commit()
     return alum
 

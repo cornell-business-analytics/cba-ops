@@ -1,6 +1,6 @@
 """Members score their own coffee chats in the ops tool; nobody else's."""
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest_asyncio
 from sqlalchemy import select
@@ -10,7 +10,12 @@ from sqlalchemy.ext.compiler import compiles
 from app.db.base import Base
 from app.main import app
 from app.models.membership import Membership, ProfileEditRequest
-from app.models.recruitment import CoffeeChatApplicant, CoffeeChatEvaluation, CycleParticipant, RecruitmentCycle
+from app.models.recruitment import (
+    CoffeeChatApplicant,
+    CoffeeChatEvaluation,
+    CycleParticipant,
+    RecruitmentCycle,
+)
 from app.models.user import User, UserRole
 from app.modules.ops.deps import get_current_user
 
@@ -39,7 +44,7 @@ async def ctx(db_session, _role_clients):
     cycle = RecruitmentCycle(id=uuid.uuid4(), name="Spring 2027", is_active=True, column_mapping={})
     old_cycle = RecruitmentCycle(id=uuid.uuid4(), name="Fall 2025", is_active=False, column_mapping={})
     db_session.add_all([my_m, other_m, cycle, old_cycle])
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     def applicant(name, m, status="sent", c=cycle):
         return CoffeeChatApplicant(

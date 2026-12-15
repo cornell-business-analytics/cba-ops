@@ -20,7 +20,6 @@ from app.db.session import get_db
 from app.models.candidate import (
     ApplicationCycle,
     Candidate,
-    CoffeeChat,
     InterviewCategory,
     InterviewScore,
 )
@@ -277,12 +276,13 @@ def _build_slide(prs: Presentation, candidate: Candidate,
                         score_val = "—"
                         score_color = MID
 
-                    score_line = f"{member_name}   {score_val}"
-                    p = _para(tf, score_line, 8.5, space_before=2)
-                    # Colour just the score part by adding a second run
-                    runs = p.runs
-                    if runs:
-                        runs[0].font.color.rgb = DARK
+                    p = _para(tf, f"{member_name}   ", 8.5, space_before=2)
+                    # Second run so only the score is coloured (green / amber / red).
+                    score_run = p.add_run()
+                    score_run.text = score_val
+                    score_run.font.size = Pt(8.5)
+                    score_run.font.bold = True
+                    score_run.font.color.rgb = score_color
 
                     if s.comments:
                         snippet = s.comments[:160].replace("\n", " ")

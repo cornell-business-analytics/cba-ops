@@ -1,9 +1,8 @@
 """Graduating members into the alumni database, the stay-in-touch email, and the public form."""
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
-import pytest
 import pytest_asyncio
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import JSONB
@@ -101,7 +100,9 @@ async def test_graduate_moves_member_and_emails_cornell_address(ctx):
     assert alum["invite_sent_at"] and alum["invite_error"] is None
 
     db = ctx["db"]
-    await db.refresh(ctx["m"]); await db.refresh(ctx["old"]); await db.refresh(ctx["senior"])
+    await db.refresh(ctx["m"])
+    await db.refresh(ctx["old"])
+    await db.refresh(ctx["senior"])
     assert ctx["m"].is_active is False and ctx["old"].is_active is False
     assert ctx["senior"].is_active is False  # no more ops-tool login
 
@@ -184,7 +185,7 @@ async def test_bad_resent_or_expired_links_are_rejected(ctx):
     assert (await ctx["member"].get("/web/v1/alumni/stay-in-touch", params={"token": first})).status_code == 404
 
     row = (await ctx["db"].execute(select(Alumnus))).scalar_one()
-    row.invite_expires_at = datetime.now(timezone.utc) - timedelta(days=1)
+    row.invite_expires_at = datetime.now(UTC) - timedelta(days=1)
     await ctx["db"].commit()
     assert (await ctx["member"].get("/web/v1/alumni/stay-in-touch", params={"token": second})).status_code == 404
 
@@ -196,7 +197,8 @@ async def test_restore_undoes_graduation(ctx):
     r = await ctx["eboard"].post(f"/ops/v1/alumni/{alum['id']}/restore")
     assert r.status_code == 204
     db = ctx["db"]
-    await db.refresh(ctx["m"]); await db.refresh(ctx["senior"])
+    await db.refresh(ctx["m"])
+    await db.refresh(ctx["senior"])
     assert ctx["m"].is_active is True and ctx["senior"].is_active is True
     assert (await db.execute(select(Alumnus))).scalars().all() == []
 

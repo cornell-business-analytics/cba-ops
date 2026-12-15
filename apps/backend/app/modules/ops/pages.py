@@ -1,14 +1,13 @@
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.db.session import get_db
 from app.models.page import Page, PageStatus
 from app.models.user import User, UserRole
 from app.modules.ops.deps import get_current_user, require_role
 from app.schemas.page import PageCreate, PagePublic, PageUpdate
+from app.services.website import revalidate
 
 router = APIRouter(prefix="/pages", tags=["pages"])
 
@@ -84,15 +83,7 @@ async def publish_page(
     await db.commit()
     await db.refresh(page)
 
-    # Trigger ISR revalidation on the website
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            await client.post(
-                f"{settings.WEBSITE_URL}/api/revalidate",
-                params={"secret": settings.REVALIDATE_SECRET, "tag": f"page-{slug}"},
-            )
-    except httpx.HTTPError:
-        pass  # publish succeeded; revalidation failure is non-fatal
+    await revalidate(f"page-{slug}")
 
     return page
 
