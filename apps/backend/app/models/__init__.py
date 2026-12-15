@@ -13,6 +13,7 @@ from app.models.candidate import (
     ScoreFormat,
 )
 from app.models.contact import ContactMessage
+from app.models.demographics import MemberDemographics
 from app.models.design_request import DesignRequest, DesignRequestStatus
 from app.models.membership import Cohort, Membership, ProfileEditRequest
 from app.models.org import Event, EventType
@@ -27,6 +28,7 @@ __all__ = [
     "AuditLog", "SiteSetting",
     "Cohort", "Membership", "ProfileEditRequest",
     "ContactMessage",
+    "MemberDemographics",
     "DesignRequest", "DesignRequestStatus",
     "ApplicationCycle", "Candidate", "CandidateStatus",
     "CoffeeChat",
