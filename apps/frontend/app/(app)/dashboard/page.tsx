@@ -11,12 +11,8 @@ import { Page } from "@/components/layout/Page";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { currentSemester } from "@/lib/semester";
 
-function getSemester(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  return now.getMonth() >= 7 ? `Fall ${year}` : `Spring ${year}`;
-}
 
 type MyChat = { evaluation: unknown; chat_outcome: string | null; cycle_active: boolean };
 type Shortcut = { href: string; icon: LucideIcon; title: string; description: string; badge?: number };
@@ -73,7 +69,7 @@ export default function DashboardPage() {
 
   return (
     <Page>
-      <PageHeader eyebrow={getSemester()} title={firstName ? `Welcome back, ${firstName}` : "Dashboard"} />
+      <PageHeader eyebrow={currentSemester().label} title={firstName ? `Welcome back, ${firstName}` : "Dashboard"} />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {meLoading
