@@ -6,6 +6,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import cache
+from app.core.semester import semester_start
 from app.db.session import get_db
 from app.models.candidate import ApplicationCycle, Candidate, CandidateStatus
 from app.models.recruitment import CoffeeChatApplicant
@@ -75,11 +76,8 @@ async def overview(
     )
 
     now = datetime.now(timezone.utc)
-    semester_start = now.replace(
-        month=1 if now.month < 7 else 8, day=1, hour=0, minute=0, second=0, microsecond=0
-    )
     events_this_semester = await db.scalar(
-        select(func.count(Event.id)).where(Event.event_date >= semester_start)
+        select(func.count(Event.id)).where(Event.event_date >= semester_start(now))
     )
 
     _chat_statuses = ("paired", "sent")
