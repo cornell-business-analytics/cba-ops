@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { BarList } from "@/components/analytics/BarList";
+import { DiversitySection } from "@/components/analytics/DiversitySection";
 import type { AnalyticsOverview, MembersAnalytics } from "@cba/types";
 import { Page } from "@/components/layout/Page";
 
@@ -85,6 +86,8 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {session?.role === "eboard" && <DiversitySection />}
     </Page>
   );
 }

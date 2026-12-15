@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CalendarPlus, GraduationCap, MapPin, MessageSquareText, UserPen, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarPlus, GraduationCap, HeartHandshake, MapPin, MessageSquareText, UserPen, type LucideIcon } from "lucide-react";
 import type { Event } from "@cba/types";
 import { useAppSession } from "@/hooks/session-context";
 import { useApi } from "@/hooks/use-api";
@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { currentSemester } from "@/lib/semester";
+import type { MyDemographics } from "@/lib/demographics";
 import { hasRole } from "@/lib/roles";
 
 
@@ -39,6 +40,15 @@ export default function DashboardPage() {
     enabled: ready,
     staleTime: 60_000,
   });
+  // Same key as the profile card. Only used to decide whether to show the prompt.
+  const { data: myDemo } = useQuery<MyDemographics>({
+    queryKey: ["demographics", "me"],
+    queryFn: () => api.get("/ops/v1/demographics/me"),
+    enabled: ready,
+    staleTime: 5 * 60_000,
+  });
+  const answeredDiversity =
+    !myDemo || myDemo.gender !== null || myDemo.race.length > 0 || myDemo.is_international !== null;
   const chatsToScore = myChats.filter((c) => c.cycle_active && !c.evaluation && !c.chat_outcome).length;
 
   const shortcuts: Shortcut[] = [
@@ -57,6 +67,9 @@ export default function DashboardPage() {
             : "Nothing assigned to you yet",
       badge: chatsToScore,
     },
+    ...(me?.membership_id && !answeredDiversity
+      ? [{ href: `/members/${me.membership_id}#diversity`, icon: HeartHandshake, title: "Diversity info", description: "Optional and private: e-board sees totals only" }]
+      : []),
     ...(isLead
       ? [{ href: "/alumni", icon: GraduationCap, title: "Alumni", description: "Where CBA alumni are now and how to reach them" }]
       : []),

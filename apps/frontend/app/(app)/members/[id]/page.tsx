@@ -11,6 +11,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Upload, CheckCircle, Clock, Loader2, Plane, XCircle } from "lucide-react";
 import { AbroadCard } from "@/components/members/AbroadCard";
 import { MoveToAlumniCard } from "@/components/alumni/MoveToAlumniCard";
+import { DiversityCard } from "@/components/members/DiversityCard";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -569,6 +570,9 @@ export default function MemberProfilePage() {
             </div>
           </div>
         )}
+
+        {/* Your own optional diversity answers — private to you */}
+        {isOwnProfile && <DiversityCard />}
 
         {/* Abroad — eboard only */}
         {isEboard && <AbroadCard membership={membership} />}

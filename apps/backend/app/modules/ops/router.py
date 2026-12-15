@@ -18,6 +18,7 @@ from app.modules.ops.candidates import router as candidates_router
 from app.modules.ops.cohorts import router as cohorts_router
 from app.modules.ops.cycles import router as cycles_router
 from app.modules.ops.delib import router as delib_router
+from app.modules.ops.demographics import router as demographics_router
 from app.modules.ops.deps import require_role
 from app.modules.ops.design_requests import router as design_requests_router
 from app.modules.ops.events import router as events_router
@@ -42,6 +43,7 @@ router.include_router(pages_router)
 router.include_router(events_router)
 router.include_router(assets_router)
 router.include_router(analytics_router)
+router.include_router(demographics_router)
 router.include_router(settings_router)
 router.include_router(recruitment_router)
 router.include_router(my_coffee_chats_router)
