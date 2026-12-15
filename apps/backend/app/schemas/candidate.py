@@ -3,7 +3,7 @@ import uuid
 from pydantic import BaseModel, field_validator
 
 from app.models.candidate import CandidateStatus
-from app.schemas.member import _proxy_url
+from app.services.storage import asset_url as _proxy_url
 
 
 class CandidateCreate(BaseModel):

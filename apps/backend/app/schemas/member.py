@@ -3,18 +3,9 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.core.config import settings
+from app.services.storage import asset_url
 
-
-def _proxy_url(v: str | None) -> str | None:
-    """Rewrite a raw R2 URL to the backend proxy URL if API_BASE_URL is set."""
-    if not v or not settings.API_BASE_URL:
-        return v
-    idx = v.find("uploads/")
-    if idx == -1:
-        return v
-    key = v[idx:]  # "uploads/..."
-    return f"{settings.API_BASE_URL}/web/v1/assets/{key}"
+_proxy_url = asset_url  # kept for existing imports
 
 
 class MemberPublic(BaseModel):

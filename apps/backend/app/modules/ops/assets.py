@@ -75,4 +75,4 @@ async def upload_asset(
 
     await storage.put_object(key, content, stored_type or "application/octet-stream")
 
-    return UploadResponse(public_url=f"{settings.R2_PUBLIC_URL}/{key}", key=key)
+    return UploadResponse(public_url=storage.asset_url(f"{settings.R2_PUBLIC_URL}/{key}"), key=key)

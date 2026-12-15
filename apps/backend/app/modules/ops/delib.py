@@ -2,6 +2,7 @@
 Deliberation deck generator — produces a .pptx with one slide per candidate
 showing their headshot, basic info, coffee chat scores, and interview scores.
 """
+import asyncio
 import io
 import uuid
 
@@ -25,6 +26,7 @@ from app.models.candidate import (
 )
 from app.models.user import User, UserRole
 from app.modules.ops.deps import require_role
+from app.services import storage
 
 router = APIRouter(tags=["delib"])
 
@@ -343,19 +345,24 @@ async def generate_delib_deck(
     cats_res = await db.execute(select(InterviewCategory))
     cat_map = {c.id: c.name for c in cats_res.scalars().all()}
 
-    # Fetch headshots concurrently
-    headshot_cache: dict[str, bytes | None] = {}
-    urls_to_fetch = [
-        c.headshot_url for c in candidates if c.headshot_url and c.headshot_url not in headshot_cache
-    ]
-    if urls_to_fetch:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            for url in urls_to_fetch:
-                try:
-                    r = await client.get(url)
-                    headshot_cache[url] = r.content if r.status_code == 200 else None
-                except Exception:
-                    headshot_cache[url] = None
+    # Fetch headshots in parallel. Ours are read straight from R2 (the bucket is
+    # private); anything else is downloaded. A missing photo just leaves a gap.
+    urls = list({c.headshot_url for c in candidates if c.headshot_url})
+    sem = asyncio.Semaphore(8)
+
+    async def fetch(client: httpx.AsyncClient, url: str) -> bytes | None:
+        async with sem:
+            try:
+                if key := storage.key_from_url(url):
+                    return await storage.get_bytes(key)
+                r = await client.get(url)
+                return r.content if r.status_code == 200 else None
+            except Exception:
+                return None
+
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        results = await asyncio.gather(*(fetch(client, u) for u in urls))
+    headshot_cache: dict[str, bytes | None] = dict(zip(urls, results, strict=True))
 
     # Build presentation
     prs = Presentation()

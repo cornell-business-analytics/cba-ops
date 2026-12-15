@@ -22,7 +22,7 @@ from app.schemas.design_request import (
     DesignRequestRevise,
     DesignRequestStatusCheck,
 )
-from app.services import github
+from app.services import github, storage
 
 router = APIRouter(prefix="/design-requests", tags=["design-requests"])
 
@@ -78,7 +78,7 @@ async def _dispatch(db: AsyncSession, req: DesignRequest, revision_note: str | N
     try:
         await github.trigger_workflow_dispatch(
             str(req.id), req.description,
-            attachment_url=req.attachment_url,
+            attachment_url=storage.asset_url(req.attachment_url),
             target_path=req.target_path,
             is_revision=is_revision,
             revision_note=revision_note,
