@@ -101,9 +101,6 @@
     scrollbar-width: thin;
     scrollbar-color: hsl(var(--foreground) / 0.18) transparent;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .animate-page-in { animation: none; }
-  }
 }
 
 /* Loading shimmer for <Skeleton /> */

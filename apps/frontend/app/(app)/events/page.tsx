@@ -146,8 +146,8 @@ function EventGroup({
   if (events.length === 0) return null;
   return (
     <div>
-      <p className="px-5 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide bg-muted/40 border-b">
-        {label} · {events.length}
+      <p className="px-5 py-2 text-xs font-semibold text-muted-foreground bg-muted/40 border-b">
+        {label} ({events.length})
       </p>
       <div className="divide-y">
         {events.map((e) => (
@@ -374,7 +374,7 @@ export default function EventsPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <input type="checkbox" id="pinned" {...register("is_pinned")} />
-                  <Label htmlFor="pinned">Pin — keep visible after event date passes</Label>
+                  <Label htmlFor="pinned">Keep visible after the event date passes</Label>
                 </div>
               </div>
               <div className="space-y-1">
@@ -430,7 +430,7 @@ export default function EventsPage() {
           <Textarea
             value={noEventsMessage}
             onChange={(e) => setNoEventsMessage(e.target.value)}
-            placeholder="e.g. Applications open Fall 2026 — check back soon!"
+            placeholder="e.g. Applications open Fall 2026. Check back soon."
             rows={3}
           />
           <div className="flex items-center gap-3">

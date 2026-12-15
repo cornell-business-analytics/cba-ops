@@ -100,7 +100,7 @@ export default function CoffeeChatsPage() {
         ) : (
           <>
             <WifiOff className="h-4 w-4 shrink-0" />
-            <span>Gmail not connected — emails cannot be sent.</span>
+            <span>Gmail isn&apos;t connected, so emails can&apos;t be sent.</span>
             {canConnectGmail && authUrlData?.url && (
               <a href={authUrlData.url} className="ml-auto underline font-medium">Connect Gmail →</a>
             )}
@@ -153,12 +153,12 @@ export default function CoffeeChatsPage() {
               <Input placeholder="e.g. Fall 2025" value={form.name} onChange={(e) => setForm(f => ({ ...f, name: e.target.value }))} />
             </div>
             <div className="space-y-1.5">
-              <Label>Google Sheet ID <span className="text-muted-foreground text-xs">(optional — can add later)</span></Label>
+              <Label>Google Sheet ID <span className="text-muted-foreground text-xs">(optional)</span></Label>
               <Input placeholder="Paste the sheet ID from the URL" value={form.sheet_id} onChange={(e) => setForm(f => ({ ...f, sheet_id: e.target.value }))} />
               <p className="text-xs text-muted-foreground">The long string between /d/ and /edit in the Google Sheet URL.</p>
             </div>
             <div className="space-y-1.5">
-              <Label>Sender title <span className="text-muted-foreground text-xs">(shared — name comes from whoever is signed in)</span></Label>
+              <Label>Sender title <span className="text-muted-foreground text-xs">(your name is added automatically)</span></Label>
               <Input placeholder="Director of Recruitment" value={form.sender_title} onChange={(e) => setForm(f => ({ ...f, sender_title: e.target.value }))} />
             </div>
           </div>

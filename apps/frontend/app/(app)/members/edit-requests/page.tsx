@@ -145,9 +145,9 @@ export default function EditRequestsPage() {
                       </div>
                       <p className="text-xs text-muted-foreground">
                         {member?.user_email}
-                        {req.created_at && ` · ${formatDate(req.created_at)}`}
+                        {req.created_at && `, ${formatDate(req.created_at)}`}
                         {req.submission_count > 1 &&
-                          ` · ${req.submission_count} edits combined, latest ${formatDate(req.updated_at)}`}
+                          `, ${req.submission_count} edits combined, latest ${formatDate(req.updated_at)}`}
                       </p>
                     </div>
                   </div>
@@ -163,7 +163,7 @@ export default function EditRequestsPage() {
                 <div className="px-4 py-3 space-y-2">
                   {Object.entries(req.changes).map(([field, value]) => (
                     <div key={field} className="grid grid-cols-[140px_1fr] gap-3 text-sm">
-                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide pt-0.5">
+                      <p className="text-xs font-medium text-muted-foreground pt-0.5">
                         {FIELD_LABELS[field] ?? field}
                       </p>
                       <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">

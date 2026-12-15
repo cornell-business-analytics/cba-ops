@@ -29,7 +29,7 @@ interface Row {
 function CompareList({ rows, countLabel }: { rows: Row[]; countLabel: (r: Row) => string }) {
   return (
     <ul className="space-y-1">
-      <li className="grid grid-cols-[minmax(0,12rem)_1fr_4.5rem_4rem] gap-3 px-1.5 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      <li className="grid grid-cols-[minmax(0,12rem)_1fr_4.5rem_4rem] gap-3 px-1.5 pb-1 text-xs font-medium text-muted-foreground">
         <span />
         <span />
         <span className="text-right">CBA</span>
@@ -153,11 +153,11 @@ export function DiversitySection() {
       {responded > 0 && (
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle className="text-foreground">Gender · self-reported</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-foreground">Gender (self-reported)</CardTitle></CardHeader>
             <CardContent><CompareList rows={gSelf} countLabel={count} /></CardContent>
           </Card>
           <Card>
-            <CardHeader><CardTitle className="text-foreground">Race / ethnicity · self-reported</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-foreground">Race / ethnicity (self-reported)</CardTitle></CardHeader>
             <CardContent><CompareList rows={rSelf} countLabel={count} /></CardContent>
           </Card>
         </div>
@@ -173,11 +173,11 @@ export function DiversitySection() {
           )}
           <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
             <Card>
-              <CardHeader><CardTitle className="text-foreground">Gender · estimated</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-foreground">Gender (estimated)</CardTitle></CardHeader>
               <CardContent><CompareList rows={gEst} countLabel={approx} /></CardContent>
             </Card>
             <Card>
-              <CardHeader><CardTitle className="text-foreground">Race / ethnicity · estimated</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-foreground">Race / ethnicity (estimated)</CardTitle></CardHeader>
               <CardContent><CompareList rows={rEst} countLabel={approx} /></CardContent>
             </Card>
           </div>

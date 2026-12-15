@@ -122,7 +122,7 @@ export default function CandidatePage() {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight">{candidate.name}</h1>
-          <p className="text-sm text-muted-foreground">{candidate.cornell_email} · {candidate.net_id}</p>
+          <p className="text-sm text-muted-foreground">{candidate.cornell_email}, {candidate.net_id}</p>
         </div>
         <StatusBadge status={candidate.status} />
       </div>
@@ -179,7 +179,7 @@ export default function CandidatePage() {
               const members = Array.from(new Set(round.scores.map(s => s.member_name ?? ""))).filter(Boolean);
               return (
                 <div key={round.round_id} className="space-y-2">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{round.round_name}</p>
+                  <p className="text-xs font-semibold text-muted-foreground">{round.round_name}</p>
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs border rounded-md overflow-hidden">
                       <thead className="bg-muted/40">
@@ -233,7 +233,7 @@ export default function CandidatePage() {
                       {round.scores.filter(s => s.comments).map(s => (
                         <div key={s.id} className="rounded bg-muted/40 px-3 py-2">
                           <span className="font-medium text-xs">{s.member_name}</span>
-                          <span className="text-muted-foreground text-xs"> · {s.category_name}</span>
+                          <span className="text-muted-foreground text-xs"> ({s.category_name})</span>
                           <p className="text-xs text-muted-foreground mt-0.5">{s.comments}</p>
                         </div>
                       ))}
@@ -282,7 +282,7 @@ export default function CandidatePage() {
                         <span className="text-xs text-muted-foreground">{ev.chat_date}</span>
                       )}
                       <span className={`text-xs font-medium rounded px-2 py-0.5 ${scoreBg}`}>
-                        {score !== null ? `${score} — ${scoreLabel}` : scoreLabel}
+                        {score !== null ? `${score} (${scoreLabel})` : scoreLabel}
                       </span>
                     </div>
                   </div>

@@ -106,7 +106,7 @@ function Stat({
         onClick ? "hover:border-foreground/30" : ""
       } ${active ? "border-foreground/40 ring-1 ring-foreground/10" : ""}`}
     >
-      <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
       {hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}
     </Comp>
@@ -236,7 +236,7 @@ export default function AlumniPage() {
       {!isLoading && alumni.length > 0 && (
         <div className="grid gap-4 rounded-xl border bg-card shadow-surface p-4 lg:grid-cols-[minmax(0,560px)_1fr]">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">
+            <p className="text-xs font-medium text-muted-foreground mb-2">
               Where they live
             </p>
             <AlumniMap counts={places.byState} selected={place && place.length === 2 ? place : null} onSelect={setPlace} />
@@ -273,7 +273,7 @@ export default function AlumniPage() {
                   <span className="ml-auto tabular-nums">{places.abroadTotal}</span>
                 </button>
                 <p className="px-1.5 text-xs text-muted-foreground">
-                  {places.abroadList.slice(0, 5).map(([p, n]) => `${p}${n > 1 ? ` (${n})` : ""}`).join(" · ")}
+                  {places.abroadList.slice(0, 5).map(([p, n]) => `${p}${n > 1 ? ` (${n})` : ""}`).join(", ")}
                 </p>
               </div>
             )}
@@ -329,7 +329,7 @@ export default function AlumniPage() {
         <div className="flex rounded-md border bg-card p-0.5 text-xs">
           {([
             ["all", "Everyone"],
-            ["no_email", `No email · ${alumni.length - reached}`],
+            ["no_email", `No email (${alumni.length - reached})`],
           ] as const).map(([v, label]) => (
             <button
               key={v}
@@ -409,8 +409,8 @@ export default function AlumniPage() {
             <tbody className="divide-y">
               {rows.map((a) => {
                 const s = contactStatus(a);
-                const classLine = [a.grad_year ? `Class of ${a.grad_year}` : null, a.major].filter(Boolean).join(" · ");
-                const roleLine = [a.current_title, a.current_industry].filter(Boolean).join(" · ");
+                const classLine = [a.grad_year ? `Class of ${a.grad_year}` : null, a.major].filter(Boolean).join(", ");
+                const roleLine = [a.current_title, a.current_industry].filter(Boolean).join(", ");
                 return (
                   <tr key={a.id} className="group cursor-pointer transition-colors hover:bg-muted/30" onClick={() => setSelected(a)}>
                     <td className="px-4 py-3">
@@ -572,7 +572,7 @@ function AlumnusDialog({ alum, canManage, onClose }: { alum: Alumnus; canManage:
         <DialogHeader>
           <DialogTitle>{alum.name}</DialogTitle>
           <p className="text-xs text-muted-foreground">
-            {[alum.grad_year && `Class of ${alum.grad_year}`, alum.last_role_title, alum.cornell_email].filter(Boolean).join(" · ")}
+            {[alum.grad_year && `Class of ${alum.grad_year}`, alum.last_role_title, alum.cornell_email].filter(Boolean).join(", ")}
           </p>
         </DialogHeader>
 

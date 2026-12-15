@@ -129,7 +129,7 @@ export function Sidebar() {
             {collapsed ? (
               <div className="mx-auto mb-1 h-px w-6 bg-sidebar-border" aria-hidden />
             ) : (
-              <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-sidebar-foreground/45">
+              <p className="px-3 pb-1 text-xs font-medium text-sidebar-foreground/50">
                 {section.label}
               </p>
             )}

@@ -84,7 +84,7 @@ export function CommandMenu() {
       id: `member:${m.id}`,
       group: "Members",
       label: m.user_name,
-      hint: [m.role_title, m.grad_year].filter(Boolean).join(" · "),
+      hint: [m.role_title, m.grad_year].filter(Boolean).join(", "),
       icon: User,
       keywords: `${m.user_email} ${m.major ?? ""}`,
       run: go(`/members/${m.id}`),
@@ -181,7 +181,7 @@ export function CommandMenu() {
             ) : (
               groups.map(({ group, items }) => (
                 <div key={group} className="mb-1 last:mb-0">
-                  <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{group}</p>
+                  <p className="px-3 pb-1 pt-2 text-xs font-medium text-muted-foreground">{group}</p>
                   {items.map((c) => {
                     const i = flat.indexOf(c);
                     const Icon = c.icon;

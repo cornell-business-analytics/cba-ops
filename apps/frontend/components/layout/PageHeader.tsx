@@ -32,7 +32,7 @@ export function PageHeader({ title, actions, action, eyebrow, back, className }:
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 space-y-1">
           {eyebrow && (
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{eyebrow}</p>
+            <p className="text-sm text-muted-foreground">{eyebrow}</p>
           )}
           <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
         </div>

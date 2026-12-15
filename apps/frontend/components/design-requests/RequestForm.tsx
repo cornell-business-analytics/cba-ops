@@ -113,7 +113,7 @@ export function RequestForm() {
       const result = await api.postForm("/ops/v1/assets/upload", formData);
       setAttachmentUrl((result as { public_url: string }).public_url);
     } catch {
-      setUploadError("Upload failed — try again.");
+      setUploadError("Upload failed. Try again.");
     } finally {
       setUploading(false);
     }
@@ -182,7 +182,7 @@ export function RequestForm() {
               <label className="text-xs font-medium">Image to replace</label>
               {imagesError ? (
                 <p className="text-xs text-destructive">
-                  Could not load image list — ask a director to configure{" "}
+                  Couldn&apos;t load the image list. Ask a director to configure{" "}
                   <code className="font-mono">GITHUB_TOKEN</code> in Railway.
                 </p>
               ) : (
@@ -278,7 +278,7 @@ export function RequestForm() {
                 </p>
               )}
               <p className="text-xs text-muted-foreground">
-                Path inside <code className="font-mono">apps/website/public/</code> — use subfolders like{" "}
+                Path inside <code className="font-mono">apps/website/public/</code>. Use subfolders like{" "}
                 <code className="font-mono">team/</code> or <code className="font-mono">logos/</code>
               </p>
             </div>

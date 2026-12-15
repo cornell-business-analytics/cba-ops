@@ -115,7 +115,7 @@ function CycleSection({
             <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800">{pending.length} to score</span>
           )}
           <span>{done.length} scored</span>
-          {skipped.length > 0 && <span>· {skipped.length} {cycle.active ? "didn't happen" : "not scored"}</span>}
+          {skipped.length > 0 && <span>{skipped.length} {cycle.active ? "didn't happen" : "not scored"}</span>}
         </span>
       </button>
 
@@ -190,7 +190,7 @@ function ChatCard({ chat }: { chat: MyCoffeeChat }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["my-coffee-chats"] }),
   });
 
-  const details = [chat.major, chat.grad_date && `Class of ${chat.grad_date}`].filter(Boolean).join(" · ");
+  const details = [chat.major, chat.grad_date && `Class of ${chat.grad_date}`].filter(Boolean).join(", ");
 
   return (
     <div className="rounded-xl border bg-card shadow-surface">

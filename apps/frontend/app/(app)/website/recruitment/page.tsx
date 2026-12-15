@@ -76,7 +76,7 @@ export default function RecruitmentStepsPage() {
           <Textarea
             value={noEventsMessage}
             onChange={(e) => setNoEventsMessage(e.target.value)}
-            placeholder="e.g. Applications open Fall 2026 — check back soon!"
+            placeholder="e.g. Applications open Fall 2026. Check back soon."
             rows={3}
           />
         </div>

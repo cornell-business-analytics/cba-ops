@@ -395,7 +395,7 @@ export default function MemberProfilePage() {
           {membership.is_abroad && (
             <Badge variant="info" className="gap-1">
               <Plane className="h-3 w-3" />
-              Abroad{membership.abroad_location ? ` · ${membership.abroad_location}` : ""}
+              Abroad{membership.abroad_location ? ` in ${membership.abroad_location}` : ""}
             </Badge>
           )}
           {isReadOnly && <Badge variant="outline">View only</Badge>}
@@ -561,8 +561,8 @@ export default function MemberProfilePage() {
                 <SelectContent>
                   <SelectItem value="default">Default (use tool role)</SelectItem>
                   <SelectItem value="eboard">Executive Board</SelectItem>
-                  <SelectItem value="director">Directors & PMs — Director</SelectItem>
-                  <SelectItem value="pm">Directors & PMs — Project Manager</SelectItem>
+                  <SelectItem value="director">Director</SelectItem>
+                  <SelectItem value="pm">Project Manager</SelectItem>
                   <SelectItem value="analyst">Analysts</SelectItem>
                   <SelectItem value="hidden">Hidden (not on website)</SelectItem>
                 </SelectContent>
@@ -638,7 +638,7 @@ export default function MemberProfilePage() {
           <div className="bg-card rounded-xl shadow-xl w-full max-w-sm overflow-hidden">
             <div className="px-4 py-3 border-b">
               <p className="font-semibold text-sm">Crop headshot</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Drag to reposition · pinch or use slider to zoom</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Drag to reposition. Pinch or use the slider to zoom.</p>
             </div>
             <div className="relative w-full" style={{ height: 300 }}>
               <Cropper
