@@ -28,7 +28,7 @@ export default async function LoginPage({
             <span className="font-display text-sm font-semibold">Cornell Business Analytics</span>
           </div>
 
-          <h1 className="font-display text-2xl font-semibold tracking-tight">Welcome back</h1>
+          <h1 className="sr-only">Sign in to CBA Ops</h1>
 
           {isExpired && (
             <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
