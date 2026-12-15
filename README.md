@@ -10,20 +10,29 @@ The website and internal operations tool for [Cornell Business Analytics](https:
 
 ## What's in it
 
-**Public website** (`apps/website`): home, about (with company logos), team directory with individual member pages, events, recruitment info, client work, and a contact form. Content comes from the API, with hardcoded fallbacks, and pages refresh on demand when something changes in the ops tool.
+**Public website** (`apps/website`): home, about (with company logos), team directory with individual member pages (members studying abroad get their own section), events, recruitment info, client work and services, a contact form, and an alumni "stay in touch" form. Content comes from the API, with hardcoded fallbacks, and pages refresh on demand when something changes in the ops tool.
 
 **Ops tool** (`apps/frontend`): the internal dashboard for club members and leadership.
+- **Dashboard:** shortcuts to your profile, your coffee chats and (directors and up) alumni, plus upcoming events.
 - **Members:** a directory with search and filters for cohort and position (E-Board / Director / PM / Analyst), plus profiles and headshot upload with cropping.
   - Members request edits to their own profile, and directors approve them. Each member has at most one pending request; new edits merge into it and the latest value wins.
   - Directors and above can edit profiles directly.
+  - Members can be marked as studying abroad, which moves them to their own section on the website.
 - **Access:** an allow-list of emails that can sign in, and role management.
 - **Recruitment:** two parts.
   - **Coffee chats:** import applicants from Google Sheets, pair them with members, and send pairing and rejection emails through Gmail.
+    - Each member scores their own chats on **My Coffee Chats**: a 1–3 score and comments, or "chat didn't happen". Chats are grouped by cycle; closed cycles are read-only. Only recruitment leads see the scores.
+    - E-board can reset a cycle's unscored chats in one go.
   - **Application cycles:** pick a cycle, then import candidates from a sheet, set up interview rounds, advance or reject in bulk with emails, and generate the deliberation deck (`.pptx`).
 - **Events:** create and edit events and the recruitment steps shown on the website.
 - **Website CMS:** a block-based page editor with draft → review → publish.
 - **Design requests:** members ask for website changes. A director approves, a GitHub Actions agent (Claude Code) makes the change and opens a PR, and the director merges it from the ops tool. See `CLAUDE.md` for how it works.
-- **Dashboard and analytics.**
+- **Alumni:** graduate a class (or one member) into the alumni database. Each alum gets a "stay in touch" email linking to a form on the website where they keep their role, company, industry, location and personal email up to date. The page has a US map of where alumni live, filters, and CSV export. Directors and up only.
+- **Analytics:** member counts, coffee chat totals, and graduation year and major breakdowns.
+
+**Interface:** a collapsible sidebar, light and dark themes, and a command menu (⌘K / Ctrl+K, or `/`) for jumping to any page or member.
+
+**Semesters** change by date: **Dec 20** starts the next Spring and **Aug 1** starts Fall (`apps/frontend/lib/semester.ts` and `apps/backend/app/core/semester.py`). Cohorts, recruitment cycles and graduating seniors are still set up by hand each semester.
 
 Roles, from least to most access: `member` < `pm` < `director` < `recruitment` < `eboard`.
 
@@ -32,7 +41,7 @@ Roles, from least to most access: `member` < `pm` < `director` < `recruitment` <
 | Layer | Technology |
 |---|---|
 | Public site | Next.js 15 (App Router), Tailwind CSS |
-| Ops tool | Next.js 15, React 19, shadcn/ui, TanStack Query, NextAuth v5, sonner (toasts) |
+| Ops tool | Next.js 15, React 19, shadcn/ui (Radix), TanStack Query, NextAuth v5, sonner (toasts), d3-geo (alumni map) |
 | API | FastAPI (Python 3.11+), async SQLAlchemy 2.0, asyncpg, Alembic |
 | Database | PostgreSQL 18 (Railway) |
 | Cache / rate limiting | Redis 8 (Railway), slowapi |
@@ -134,22 +143,19 @@ python agent.py "your task or question"
 ## Current state (December 2026)
 
 ### Live
-- Public website on the custom domain, including team pages, events, recruitment, and a working contact form. Contact messages are saved to the database and emailed to the club inbox, with a spam trap and a limit of 5 per hour per visitor.
+- Public website on the custom domain, including team pages (with a studying-abroad section), events, recruitment, services, the alumni stay-in-touch form, and a working contact form. Contact messages are saved to the database and emailed to the club inbox, with a spam trap and a limit of 5 per hour per visitor.
 - Ops tool with Google SSO.
-  - Member directory with position filter, and merged profile edit requests.
+  - Member directory with position filter, merged profile edit requests, and studying-abroad status.
   - CMS, events, design-request agent.
-  - Coffee-chat funnel (Sheets import, pairing, Gmail).
+  - Coffee-chat funnel (Sheets import, pairing, Gmail) with in-app scoring on My Coffee Chats.
   - Application cycles with a cycle picker and the delib deck generator.
+  - Alumni database with stay-in-touch emails and a US map.
+  - Collapsible sidebar, dark mode, ⌘K command menu, and a shortcuts dashboard.
 - Consistent loading and feedback across the ops tool: spinner buttons that keep their size, success and error toasts, and skeleton placeholders.
 - Security fixes: signed state for the Gmail connection flow; candidate data restricted to director and above; rate limits apply per visitor, using the real client IP behind Railway's proxy.
 - CI is green on `main`, and Railway is on infrastructure-as-code.
 
 ### Next up
-- **In-app recruitment decider** (target: Spring 2027 recruitment, late January), inspired by Cornell DTI's IDOL:
-  - interview notes and scoring for each interviewer;
-  - a candidate profile that gathers everything about a candidate in one place;
-  - deliberation votes and decisions, kept as a permanent record that is never overwritten.
-
-  This replaces the Google Sheets scoring. The formal pipeline's scoring tables are built but still empty in production.
+- **Recruitment decider:** the club is designing a new applicant decider. The earlier in-app plan was dropped, so wait for that design before building. Formal-pipeline scoring tables exist but are empty in production.
 - Redis is used for caching and rate limiting. The RQ background worker (`app/workers/worker.py`) is still a placeholder, so emails send inline during the request.
 - The e2e Playwright suite needs reworking before it can go back into CI.
