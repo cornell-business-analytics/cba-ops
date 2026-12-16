@@ -1,5 +1,6 @@
 "use client";
 
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useState } from "react";
 import { useAppSession } from "@/hooks/session-context";
 import { toast } from "sonner";
@@ -88,21 +89,16 @@ export default function EditRequestsPage() {
               : "No pending requests"}
           </p>
         </div>
-        <div className="flex rounded-lg border overflow-hidden text-sm">
-          {(["pending", "all"] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-4 py-1.5 capitalize transition-colors ${
-                filter === f
-                  ? "bg-foreground text-background"
-                  : "text-muted-foreground hover:bg-muted/50"
-              }`}
-            >
-              {f}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          aria-label="Filter"
+          value={filter}
+          onChange={setFilter}
+          className="text-sm"
+          options={[
+            { value: "pending", label: "Pending" },
+            { value: "all", label: "All" },
+          ]}
+        />
       </div>
 
       {isLoading ? (

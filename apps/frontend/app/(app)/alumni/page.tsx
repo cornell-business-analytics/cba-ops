@@ -1,5 +1,6 @@
 "use client";
 
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Download, ExternalLink, Globe2, GraduationCap, Linkedin, Mail, MapPin, Plus, Search, X } from "lucide-react";
@@ -326,22 +327,15 @@ export default function AlumniPage() {
             <X className="h-3 w-3 opacity-70" />
           </button>
         )}
-        <div className="flex rounded-md border bg-card p-0.5 text-xs">
-          {([
-            ["all", "Everyone"],
-            ["no_email", `No email (${alumni.length - reached})`],
-          ] as const).map(([v, label]) => (
-            <button
-              key={v}
-              onClick={() => setView(v)}
-              className={`rounded px-2.5 py-1.5 transition-colors ${
-                view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          aria-label="Show"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "all", label: "Everyone" },
+            { value: "no_email", label: `No email (${alumni.length - reached})` },
+          ]}
+        />
         {filtering && (
           <button
             className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
