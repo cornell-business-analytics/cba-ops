@@ -33,7 +33,7 @@ export function useSlidingPill<T extends HTMLElement>(activeSelector: string) {
     };
     measure();
     const mo = new MutationObserver(measure);
-    mo.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["data-state", "data-active"] });
+    mo.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["data-state", "data-active", "aria-current"] });
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => {
