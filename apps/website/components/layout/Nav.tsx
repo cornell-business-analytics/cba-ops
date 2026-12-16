@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 const links = [
   { href: "/", label: "Home" },
@@ -14,9 +14,50 @@ const links = [
   { href: "/contact", label: "Contact" },
 ];
 
+// /team/some-member still counts as Team; Home only matches itself.
+const isActive = (pathname: string, href: string) =>
+  href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+
+/** Green underline that slides to the current page's link. */
+function useUnderline(pathname: string) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const [style, setStyle] = useState<CSSProperties>({ opacity: 0 });
+  const placed = useRef(false);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => {
+      const active = list.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!active) {
+        setStyle({ opacity: 0, transition: "opacity 150ms" });
+        return;
+      }
+      const l = active.getBoundingClientRect();
+      const box = list.getBoundingClientRect();
+      setStyle({
+        width: l.width,
+        transform: `translateX(${l.left - box.left}px)`,
+        opacity: 1,
+        // Appear in place on first load; slide after that.
+        transition: placed.current ? undefined : "none",
+      });
+      placed.current = true;
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(list);
+    document.fonts?.ready.then(measure);
+    return () => ro.disconnect();
+  }, [pathname]);
+
+  return { listRef, style };
+}
+
 export function Nav() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const underline = useUnderline(pathname);
 
   return (
     <header className="sticky top-0 z-50 border-b border-gray-100 bg-white shadow-sm">
@@ -32,16 +73,20 @@ export function Nav() {
         </Link>
 
         {/* Desktop nav */}
-        <ul className="hidden items-center gap-6 md:flex">
+        <ul ref={underline.listRef} className="relative hidden items-center gap-6 md:flex">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute left-0 top-1/2 mt-3 h-0.5 rounded-full bg-cba-green transition-[transform,width] duration-300 ease-out motion-reduce:transition-none"
+            style={underline.style}
+          />
           {links.map(({ href, label }) => (
             <li key={href}>
               <Link
                 href={href}
+                aria-current={isActive(pathname, href) ? "page" : undefined}
                 className={[
-                  "text-sm font-medium transition-colors hover:text-cba-green",
-                  pathname === href
-                    ? "text-cba-green border-b-2 border-cba-green pb-0.5"
-                    : "text-cba-dark",
+                  "text-sm font-medium transition-colors duration-300 hover:text-cba-green",
+                  isActive(pathname, href) ? "text-cba-green" : "text-cba-dark",
                 ].join(" ")}
               >
                 {label}
@@ -88,7 +133,7 @@ export function Nav() {
                   onClick={() => setMenuOpen(false)}
                   className={[
                     "block rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-cba-gray hover:text-cba-green",
-                    pathname === href ? "text-cba-green" : "text-cba-dark",
+                    isActive(pathname, href) ? "text-cba-green" : "text-cba-dark",
                   ].join(" ")}
                 >
                   {label}

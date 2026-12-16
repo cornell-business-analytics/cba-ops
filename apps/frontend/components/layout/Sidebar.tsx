@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useAppSession } from "@/hooks/session-context";
+import { PILL_CLASS, useSlidingPill } from "@/hooks/use-sliding-pill";
 import { openCommandMenu, useNavSections, type NavItem } from "./nav";
 import { useTheme, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -38,6 +39,7 @@ export function Sidebar() {
   const session = useAppSession();
   const role = session?.role ?? "member";
   const sections = useNavSections();
+  const pill = useSlidingPill<HTMLElement>('a[aria-current="page"]');
 
   // The most specific match wins, so /recruitment/coffee-chats doesn't also light up /recruitment.
   const allHrefs = sections.flatMap((s) => s.items.map((i) => i.href));
@@ -97,33 +99,35 @@ export function Sidebar() {
           </button>
         </div>
 
-        {collapsed ? (
-          <button
-            type="button"
-            aria-label="Search"
-            title={`Search (${searchHint})`}
-            onClick={openCommandMenu}
-            className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-sidebar-border text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
-          >
-            <Search className="h-4 w-4" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={openCommandMenu}
-            className="flex h-9 w-full items-center gap-2 rounded-full border border-sidebar-border bg-sidebar-accent/40 pl-3 pr-2 text-sm text-sidebar-foreground/50 transition-colors hover:border-sidebar-foreground/25 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground/70"
-          >
-            <Search className="h-3.5 w-3.5" />
-            <span className="flex-1 text-left">Search</span>
-            <kbd className="rounded border border-sidebar-border px-1 font-sans text-[10px] text-sidebar-foreground/45">
-              {searchHint}
-            </kbd>
-          </button>
-        )}
+        {/* Icon only until the pointer is over it (or it has keyboard focus); then it opens out. */}
+        <button
+          type="button"
+          aria-label="Search"
+          title={`Search (${searchHint})`}
+          onClick={openCommandMenu}
+          className={cn(
+            "group flex h-9 items-center gap-2 overflow-hidden whitespace-nowrap rounded-full border border-sidebar-border text-sm text-sidebar-foreground/60 transition-[width,background-color,color] duration-200 ease-out motion-reduce:transition-none",
+            "hover:bg-sidebar-accent/70 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-foreground/30",
+            collapsed ? "mx-auto w-9 justify-center" : "ml-1 w-9 pl-[11px] pr-2 hover:w-[calc(100%-0.25rem)] focus-visible:w-[calc(100%-0.25rem)]",
+          )}
+        >
+          <Search className="h-3.5 w-3.5 shrink-0" />
+          {!collapsed && (
+            <>
+              <span className="flex-1 text-left opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+                Search
+              </span>
+              <kbd className="rounded border border-sidebar-border px-1 font-sans text-[10px] text-sidebar-foreground/45 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+                {searchHint}
+              </kbd>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Sections */}
-      <nav className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden">
+      <nav ref={pill.ref} className="relative flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden">
+        <span aria-hidden className={cn(PILL_CLASS, "rounded-full bg-sidebar-accent")} style={pill.style} />
         {sections.map((section) => (
           <div key={section.id} className="flex flex-col gap-0.5">
             {collapsed ? (
@@ -160,10 +164,10 @@ function NavLink({ item, active, collapsed }: { item: NavItem; active: boolean; 
       aria-label={collapsed ? name : undefined}
       title={collapsed ? name : undefined}
       className={cn(
-        "relative flex h-9 items-center gap-2.5 rounded-full text-sm transition-colors",
+        "relative z-10 flex h-9 shrink-0 items-center gap-2.5 rounded-full text-sm transition-colors",
         collapsed ? "mx-auto w-10 justify-center" : "px-3",
         active
-          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+          ? "font-medium text-sidebar-accent-foreground"
           : "text-sidebar-foreground/70 hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground",
       )}
     >
