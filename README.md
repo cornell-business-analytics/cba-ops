@@ -21,7 +21,7 @@ The website and internal operations tool for [Cornell Business Analytics](https:
 - **Access:** an allow-list of emails that can sign in, and role management.
 - **Recruitment:** two parts.
   - **Coffee chats:** import applicants from Google Sheets, pair them with members, and send pairing and rejection emails through Gmail.
-    - Each member scores their own chats on **My Coffee Chats**: a 1–3 score and comments, or "chat didn't happen". Chats are grouped by cycle; closed cycles are read-only. Only recruitment leads see the scores.
+    - Each member scores their own chats on **My Coffee Chats**: a 1–3 score and comments, or "chat didn't happen". Chats are grouped by cycle into sections that start collapsed, with a "to score" count on each; closed cycles are read-only. Only recruitment leads see the scores.
     - E-board can reset a cycle's unscored chats in one go.
   - **Application cycles:** pick a cycle, then import candidates from a sheet, set up interview rounds, advance or reject in bulk with emails, and generate the deliberation deck (`.pptx`).
 - **Events:** create and edit events and the recruitment steps shown on the website.
@@ -29,8 +29,9 @@ The website and internal operations tool for [Cornell Business Analytics](https:
 - **Design requests:** members ask for website changes. A director approves, a GitHub Actions agent (Claude Code) makes the change and opens a PR, and the director merges it from the ops tool. See `CLAUDE.md` for how it works.
 - **Alumni:** graduate a class (or one member) into the alumni database. Each alum gets a "stay in touch" email linking to a form on the website where they keep their role, company, industry, location and personal email up to date. The page has a US map of where alumni live, filters, and CSV export. Directors and up only.
 - **Analytics:** member counts, coffee chat totals, and graduation year and major breakdowns.
+- **Diversity data:** members can privately self-report diversity info on their profile. Only they can see their answers; e-board sees totals on Analytics (small groups hidden) and can enter its own estimate to compare against.
 
-**Interface:** a collapsible sidebar, light and dark themes, and a command menu (⌘K / Ctrl+K, or `/`) for jumping to any page or member.
+**Interface:** a collapsible sidebar with a sliding highlight, light and dark themes, Poppins throughout, and a command menu (⌘K / Ctrl+K, or `/`) for jumping to any page or member.
 
 **Semesters** change by date: **Dec 20** starts the next Spring and **Aug 1** starts Fall (`apps/frontend/lib/semester.ts` and `apps/backend/app/core/semester.py`). Cohorts, recruitment cycles and graduating seniors are still set up by hand each semester.
 
@@ -47,7 +48,7 @@ Roles, from least to most access: `member` < `pm` < `director` < `recruitment` <
 | Cache / rate limiting | Redis 8 (Railway), slowapi |
 | Auth | Google SSO (Cornell accounts) → backend RS256 JWT |
 | Google APIs | Gmail (sending), Sheets and Drive (imports), using OAuth only through Google Cloud |
-| File storage | Cloudflare R2 (headshots, CMS images, design-request attachments) |
+| File storage | Cloudflare R2, private bucket; every image is served through the API, and applicant photos use signed URLs |
 | Monorepo | pnpm 10 workspaces + Turborepo |
 
 ## Repo layout
@@ -126,7 +127,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, frontend tests
 - [`docs/handover.md`](docs/handover.md): who owns which credentials, where secrets live, and how to rotate them
 - [`docs/adrs/`](docs/adrs): architecture decision records
 - [`docs/website/`](docs/website): website spec and content model
-- [`CLAUDE.md`](CLAUDE.md): context for AI agents, including the design-request flow
+- [`CLAUDE.md`](CLAUDE.md): context for AI agents: a page-to-file map, code conventions, commit/PR rules, and the design-request flow
 
 ## Dev agent
 
@@ -150,10 +151,12 @@ python agent.py "your task or question"
   - Coffee-chat funnel (Sheets import, pairing, Gmail) with in-app scoring on My Coffee Chats.
   - Application cycles with a cycle picker and the delib deck generator.
   - Alumni database with stay-in-touch emails and a US map.
+  - Private self-reported diversity data with an e-board-only summary on Analytics.
   - Collapsible sidebar, dark mode, ⌘K command menu, and a shortcuts dashboard.
 - Consistent loading and feedback across the ops tool: spinner buttons that keep their size, success and error toasts, and skeleton placeholders.
+- All images go through the API proxy (the R2 bucket is private), and applicant photos are signed.
 - Security fixes: signed state for the Gmail connection flow; candidate data restricted to director and above; rate limits apply per visitor, using the real client IP behind Railway's proxy.
-- CI is green on `main`, and Railway is on infrastructure-as-code.
+- CI is green on `main`, Railway is on infrastructure-as-code, and backend builds are pinned by `uv.lock`.
 
 ### Next up
 - **Recruitment decider:** the club is designing a new applicant decider. The earlier in-app plan was dropped, so wait for that design before building. Formal-pipeline scoring tables exist but are empty in production.
