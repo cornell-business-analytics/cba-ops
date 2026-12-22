@@ -18,6 +18,7 @@ import { SkeletonRows } from "@/components/ui/skeleton";
 import { ClearPendingChats } from "@/components/recruitment/ClearPendingChats";
 import { Page } from "@/components/layout/Page";
 import { hasRole } from "@/lib/roles";
+import { useMainVirtualizer } from "@/hooks/use-main-virtualizer";
 
 interface ColMap {
   name_col: string;
@@ -492,6 +493,32 @@ export default function CycleDetailPage() {
   const colMapForm = (settingsForm.column_mapping ?? DEFAULT_COL_MAP);
   const suggestionMap = new Map(autoPairPreview?.map(s => [s.applicant_id, s]) ?? []);
 
+  const shownApplicants = applicants.filter(a => {
+    if (yearFilter !== "all" && gradDateToYear(a.grad_date) !== yearFilter) return false;
+    if (applicantSearch) {
+      const q = applicantSearch.toLowerCase();
+      return a.name.toLowerCase().includes(q) || a.email.toLowerCase().includes(q) || a.netid.toLowerCase().includes(q);
+    }
+    return true;
+  });
+  const shownEvaluations = evaluations
+    .filter(e => {
+      const q = evalSearch.toLowerCase();
+      return !q
+        || e.applicant_name.toLowerCase().includes(q)
+        || e.applicant_email.toLowerCase().includes(q)
+        || e.member_name.toLowerCase().includes(q);
+    })
+    .sort((a, b) => {
+      if (evalSort === "score_desc") return (b.score ?? -1) - (a.score ?? -1);
+      if (evalSort === "score_asc") return (a.score ?? Infinity) - (b.score ?? Infinity);
+      return a.applicant_name.localeCompare(b.applicant_name);
+    });
+
+  // Cycles run to a few hundred rows; render only the ones near the screen so scrolling stays smooth.
+  const applicantRows = useMainVirtualizer(shownApplicants.length, 72);
+  const evalRows = useMainVirtualizer(shownEvaluations.length, 64);
+
   return (
     <Page width="wide">
       {/* Header */}
@@ -700,26 +727,30 @@ export default function CycleDetailPage() {
               : "No applicants yet. Add a Sheet ID in Settings to auto-import."}
           </p>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 sticky top-0">
+          <table className="w-full min-w-[1100px] table-fixed text-sm">
+            {/* Fixed column widths: rows mount and unmount while scrolling, so widths can't depend on content. */}
+            <colgroup>
+              {["16%", "13%", "17%", "11%", "15%", "11%", "17%"].map((w, i) => <col key={i} style={{ width: w }} />)}
+            </colgroup>
+            <thead className="bg-muted/50">
               <tr>
                 {["Applicant", "Major / Grad", "Interests", "Requested", "Paired Member", "Status", "Actions"].map(h => (
                   <th key={h} className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y">
-              {applicants.filter(a => {
-                if (yearFilter !== "all" && gradDateToYear(a.grad_date) !== yearFilter) return false;
-                if (applicantSearch) {
-                  const q = applicantSearch.toLowerCase();
-                  return a.name.toLowerCase().includes(q) || a.email.toLowerCase().includes(q) || a.netid.toLowerCase().includes(q);
-                }
-                return true;
-              }).map((a) => {
+            <tbody ref={applicantRows.ref} className="divide-y break-words">
+              {applicantRows.padTop > 0 && <tr aria-hidden style={{ height: applicantRows.padTop }} />}
+              {applicantRows.items.map((vi) => {
+                const a = shownApplicants[vi.index];
                 const suggestion = suggestionMap.get(a.id);
                 return (
-                <tr key={a.id} className={suggestion ? "bg-violet-50/60 hover:bg-violet-50" : "hover:bg-muted/10"}>
+                <tr
+                  key={a.id}
+                  data-index={vi.index}
+                  ref={applicantRows.virtualizer.measureElement}
+                  className={suggestion ? "bg-violet-50/60 hover:bg-violet-50" : "hover:bg-muted/10"}
+                >
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1.5">
                       <p className="font-medium">{a.name}</p>
@@ -735,7 +766,7 @@ export default function CycleDetailPage() {
                     <p>{a.major ?? "—"}</p>
                     <p>{a.grad_date ?? ""}</p>
                   </td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground max-w-[180px]">
+                  <td className="px-4 py-3 text-xs text-muted-foreground">
                     {a.fields_of_interest || "—"}
                   </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
@@ -833,6 +864,7 @@ export default function CycleDetailPage() {
                 </tr>
               );
               })}
+              {applicantRows.padBottom > 0 && <tr aria-hidden style={{ height: applicantRows.padBottom }} />}
             </tbody>
           </table>
         )}
@@ -961,7 +993,10 @@ export default function CycleDetailPage() {
             </div>
           ) : (
             <div className="rounded-xl border bg-card shadow-surface overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full min-w-[900px] table-fixed text-sm">
+                <colgroup>
+                  {["22%", "18%", "11%", "8%", "41%"].map((w, i) => <col key={i} style={{ width: w }} />)}
+                </colgroup>
                 <thead className="bg-muted/50">
                   <tr>
                     {["Applicant", "Member", "Date", "Score", "Comments"].map(h => (
@@ -969,23 +1004,12 @@ export default function CycleDetailPage() {
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y">
-                  {evaluations
-                    .filter(e => {
-                      const q = evalSearch.toLowerCase();
-                      return !q
-                        || e.applicant_name.toLowerCase().includes(q)
-                        || e.applicant_email.toLowerCase().includes(q)
-                        || e.member_name.toLowerCase().includes(q);
-                    })
-                    .slice()
-                    .sort((a, b) => {
-                      if (evalSort === "score_desc") return (b.score ?? -1) - (a.score ?? -1);
-                      if (evalSort === "score_asc") return (a.score ?? Infinity) - (b.score ?? Infinity);
-                      return a.applicant_name.localeCompare(b.applicant_name);
-                    })
-                    .map(e => (
-                      <tr key={e.id} className="hover:bg-muted/10">
+                <tbody ref={evalRows.ref} className="divide-y break-words">
+                  {evalRows.padTop > 0 && <tr aria-hidden style={{ height: evalRows.padTop }} />}
+                  {evalRows.items.map((vi) => {
+                    const e = shownEvaluations[vi.index];
+                    return (
+                      <tr key={e.id} data-index={vi.index} ref={evalRows.virtualizer.measureElement} className="hover:bg-muted/10">
                         <td className="px-4 py-3">
                           <p className="font-medium">{e.applicant_name}</p>
                           <p className="text-xs text-muted-foreground">{e.applicant_email}</p>
@@ -1009,11 +1033,13 @@ export default function CycleDetailPage() {
                             }`}>{e.score}</span>
                           ) : "—"}
                         </td>
-                        <td className="px-4 py-3 text-xs text-muted-foreground max-w-xs">
+                        <td className="px-4 py-3 text-xs text-muted-foreground">
                           {e.comments ?? "—"}
                         </td>
                       </tr>
-                    ))}
+                    );
+                  })}
+                  {evalRows.padBottom > 0 && <tr aria-hidden style={{ height: evalRows.padBottom }} />}
                 </tbody>
               </table>
             </div>
