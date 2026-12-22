@@ -96,8 +96,8 @@ function CycleSection({
   const pending = cycle.chats.filter((c) => cycle.active && !c.evaluation && !c.chat_outcome);
   const done = cycle.chats.filter((c) => c.evaluation);
   const skipped = cycle.chats.filter((c) => !c.evaluation && (c.chat_outcome || !cycle.active));
-  // Open the cycles that still need something from you.
-  const [open, setOpen] = useState(cycle.active);
+  // Every cycle starts collapsed; the header's "to score" count shows what needs attention.
+  const [open, setOpen] = useState(false);
 
   return (
     <section className="rounded-xl border bg-card shadow-surface">
